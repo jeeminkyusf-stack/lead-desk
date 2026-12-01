@@ -297,7 +297,7 @@ const OPT={
   stage:['리드','초기 접촉','니즈 확인','제안 논의','비즈니스 협상','계약 체결'],pri:['낮음','보통','높음']
 };
 const FIELDS=[
-  ['고객 정보',[['nameKo','회사명 (한국어)',1],['nameCn','회사명 (중국어)',1],['contact','고객성함',1],['phone','고객사 연락처',1],['email','고객사 이메일'],['owner','담당자',1],['channel','유입채널',0,'combo',OPT.channel],['scale','고객규모',0,'combo',OPT.scale],['bizarea','사업영역',0,'combo',OPT.biz],['revscale','매출규모',0,'sel',OPT.rev],['site','판매처/홈페이지']]],
+  ['고객 정보',[['nameKo','회사명 (한국어)',1],['nameCn','회사명 (중국어)',1],['contact','고객성함',1],['phone','고객사 연락처',1],['email','고객사 이메일'],['owner','담당자',1],['channel','유입채널',1,'combo',OPT.channel],['scale','고객규모',0,'combo',OPT.scale],['bizarea','사업영역',0,'combo',OPT.biz],['revscale','매출규모',0,'sel',OPT.rev],['site','판매처/홈페이지']]],
   ['물류 수요',[['svctype','서비스타입',1,'combo',OPT.svc],['countries','목표 국가/지역'],['courier','사용 택배'],['logscale','물류비규모',0,'sel',OPT.log],['inquiry','문의 내용 및 비고',0,'area'],['annual','예상 연간 물류 매출',0,'num'],['annual2','예상 연간 물류 매출 (둘째 칸)',0,'num']]],
   ['파이프라인 정보',[['stage','세일즈 단계',0,'sel',OPT.stage],['priority','우선순위',0,'sel',OPT.pri],['monthly','예상 월간 물류 매출',0,'num'],['win','성공률 (%)',0,'num'],['nextDate','다음 팔로우업 날짜',0,'date'],['nextAction','다음 액션']]],
   ['추가 정보',[['contractNo','계약번호'],['group','목표 고객군',0,'sel',OPT.group],['salestatus','영업상태',0,'sel',OPT.sales],['referrer','알게된경로'],['crmFlag','CRM 여부'],['hold','보류사유'],['detailReason','상세사유'],['weekly','금주 동향',0,'area'],['sfOpp','SF 진출 기회',0,'area']]]
@@ -409,10 +409,14 @@ function buildLead(p){
     requests:p.requests.map(t=>({text:t,status:'검토 전',answer:'',cats:classify(t)})),
     followups:[],intake:'배분 리드',mix:[],markets:[],quotes:[],history:[],track:{stage:'리드',salestatus:'진행중'}};
 }
+/* 유입채널: CRM 선택지 값만 받는다. 마케팅 비용 배분 KPI라 등록 때 필수(민규 지시 2026-12-01, 더 라티브 CRM 유입채널 공란 실측) */
+const chNorm=v=>{const s=String(v||'').trim().toUpperCase();if(!s)return '';const o=OPT.channel.slice().sort((a,b)=>b.length-a.length);return o.find(c=>c===s)||o.find(c=>s.startsWith(c)&&!/[A-Z0-9-]/.test(s.charAt(c.length)))||'';};
+const chSel=(attr,v)=>`<select ${attr}><option value="">선택 (필수)</option>${OPT.channel.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select>`;
+const CH_MSG='유입채널(SELF·WA·BA·CS·MKT 등)을 선택해 주세요. 마케팅 비용 배분 KPI 기준입니다.';
 /* 배분 양식 없이 직접 등록 (이관 고객·자체 발굴) */
 function directLead(d){
   const l=buildLead(parseLead(''));
-  Object.assign(l.crm,{nameKo:d.name,nameCn:d.name,contact:d.contact,phone:d.phone,email:d.email,site:d.site,inquiry:d.memo,channel:d.intake==='자체 발굴'?'SELF':'',countries:'',group:''});
+  Object.assign(l.crm,{nameKo:d.name,nameCn:d.name,contact:d.contact,phone:d.phone,email:d.email,site:d.site,inquiry:d.memo,channel:chNorm(d.ch),countries:'',group:''});
   l.summary=d.memo;l.intake=d.intake;l.inquiryDate='';
   return l;
 }
@@ -615,11 +619,11 @@ function entryHtml(){
   const mode=V.entryMode||'form',seg=`<div class="seg"><button class="tog" data-act="entry-mode" data-mode="form" aria-pressed="${mode==='form'}">배분 양식</button><button class="tog" data-act="entry-mode" data-mode="direct" aria-pressed="${mode==='direct'}">직접 입력</button></div>`;
   if(mode==='direct'){
     const d=V.dr;
-    return `<section class="panel">${seg}<p class="note">회사에서 이관받은 고객사나 직접 발굴한 업체를 등록합니다. 나머지 항목은 등록 후 상세 화면에서 채웁니다.</p><div class="form2"><div class="wide"><span class="lb">인입 구분</span><div class="seg">${INTAKE.map(x=>`<button class="tog" data-act="dr-intake" data-v="${x}" aria-pressed="${d.intake===x}">${x}</button>`).join('')}</div></div><div class="wide"><label class="lb" for="dr-name">회사명</label><input id="dr-name" data-dr="name" value="${esc(d.name)}"></div><div><label class="lb" for="dr-contact">고객 성함</label><input id="dr-contact" data-dr="contact" value="${esc(d.contact)}"></div><div><label class="lb" for="dr-phone">연락처</label><input id="dr-phone" data-dr="phone" value="${esc(d.phone)}"></div><div><label class="lb" for="dr-email">이메일</label><input id="dr-email" data-dr="email" value="${esc(d.email)}"></div><div><label class="lb" for="dr-site">판매처/홈페이지</label><input id="dr-site" data-dr="site" value="${esc(d.site)}"></div><div class="wide"><label class="lb" for="dr-memo">메모</label><textarea id="dr-memo" data-dr="memo">${esc(d.memo)}</textarea></div></div><div class="acts"><button class="btn primary" data-act="register-direct">등록</button></div></section>`;
+    return `<section class="panel">${seg}<p class="note">회사에서 이관받은 고객사나 직접 발굴한 업체를 등록합니다. 나머지 항목은 등록 후 상세 화면에서 채웁니다.</p><div class="form2"><div class="wide"><span class="lb">인입 구분</span><div class="seg">${INTAKE.map(x=>`<button class="tog" data-act="dr-intake" data-v="${x}" aria-pressed="${d.intake===x}">${x}</button>`).join('')}</div></div><div><label class="lb" for="dr-ch">유입채널</label>${chSel('id="dr-ch" data-dr="ch"',d.ch)}</div><div class="wide"><label class="lb" for="dr-name">회사명</label><input id="dr-name" data-dr="name" value="${esc(d.name)}"></div><div><label class="lb" for="dr-contact">고객 성함</label><input id="dr-contact" data-dr="contact" value="${esc(d.contact)}"></div><div><label class="lb" for="dr-phone">연락처</label><input id="dr-phone" data-dr="phone" value="${esc(d.phone)}"></div><div><label class="lb" for="dr-email">이메일</label><input id="dr-email" data-dr="email" value="${esc(d.email)}"></div><div><label class="lb" for="dr-site">판매처/홈페이지</label><input id="dr-site" data-dr="site" value="${esc(d.site)}"></div><div class="wide"><label class="lb" for="dr-memo">메모</label><textarea id="dr-memo" data-dr="memo">${esc(d.memo)}</textarea></div></div><div class="acts"><button class="btn primary" data-act="register-direct">등록</button></div></section>`;
   }
   return `<section class="panel">${seg}<div class="entry"><div><label class="lb" for="draft">배분 양식 붙여넣기</label><textarea id="draft" placeholder="[신규 영업문의 공유 – 회사명]">${esc(V.draft)}</textarea></div><div id="pv" style="display:flex;flex-direction:column;gap:10px">${previewHtml()}</div></div></section>`;
 }
-const DR0=()=>({intake:'자체 발굴',name:'',contact:'',phone:'',email:'',site:'',memo:''});
+const DR0=()=>({intake:'자체 발굴',ch:'',name:'',contact:'',phone:'',email:'',site:'',memo:''});
 const ibHtml=l=>`<span class="ib ${l.intake==='자체 발굴'?'자체':''}">${esc(l.intake)}</span>`;
 function previewHtml(){
   if(!V.draft.trim())return '<p class="note">양식을 붙여넣으면 업체 정보와 서비스 분류가 여기에 표시됩니다. 내용은 이 브라우저 밖으로 전송되지 않습니다.</p><div><button class="btn sm" data-act="sample">예시 양식 넣기</button></div>';
@@ -628,6 +632,7 @@ function previewHtml(){
   return `<h2>${esc(p.company)||'회사명 없음'}</h2><div class="tags">${p.services.map(tagHtml).join('')||'<span class="tag t-none">미분류</span>'}</div>
   <dl><dt>담당자</dt><dd>${esc([p.contact,p.phone,p.email].filter(Boolean).join(' · '))||'—'}</dd><dt>항로</dt><dd>${esc(p.countries.map(c=>c.lane).join(', '))||'—'}</dd><dt>품목</dt><dd>${esc(p.details['취급품목'])||'—'}</dd><dt>요청사항</dt><dd>${p.requests.length}건</dd><dt>확인 필요</dt><dd>${p.checks.length+p.unknown.length}건</dd></dl>
   ${p.warnings.map(w=>`<div class="notice">${esc(w)}</div>`).join('')}${dup?`<div class="notice">이미 등록된 업체입니다.</div>`:''}
+  <div><label class="lb" for="f-ch">유입채널</label>${chSel('id="f-ch" data-v="fCh"',V.fCh||chNorm(p.channel))}${p.channel&&!chNorm(p.channel)?`<p class="note">양식의 유입경로 「${esc(p.channel)}」는 CRM 선택지가 아니라 직접 골라야 합니다.</p>`:''}</div>
   <div><button class="btn primary" data-act="register" ${p.company?'':'disabled'}>등록</button></div>`;
 }
 function reqHtml(l,i){const r=l.requests[i];return `<div class="req"><p>${esc(r.text)}</p><div class="bar"><select data-l="requests" data-i="${i}" data-k="status" aria-label="가능 여부">${['검토 전','가능','조건부','불가'].map(x=>`<option ${r.status===x?'selected':''}>${x}</option>`).join('')}</select><input data-l="requests" data-i="${i}" data-k="answer" value="${esc(r.answer)}" placeholder="답변 메모" aria-label="답변 메모"><span class="mini">${SERVICES.map(s=>`<button data-act="req-cat" data-i="${i}" data-s="${s}" aria-pressed="${r.cats.includes(s)}" aria-label="${s}" title="${s}">${s[0]}</button>`).join('')}</span></div></div>`;}
@@ -740,7 +745,7 @@ function fuText(){const d=shortDate(V.fuDate);const b=V.fuBody.split('\n').map(s
 const CRM_BIZ_ZH={'뷰티':'美妆','패션':'时尚','식품•건강':'食品•健康','전자•IT':'电子•IT','공업•제조':'工业•制造','반도체•하이테크산업':'半导体•高科技产业','생활•소비재':'生活•消费品','이커머스•유통':'电商⋅流通','물류•서비스':'物流•服务'};
 const CRM_GROUP_ZH={'한국 브랜드 해외진출':'韩国品牌出海','한국 국내 사업':'韩国本土业务','중국 브랜드 한국 진출':'中资品牌出海韩国'};
 const CRMX_COLS=[['회사명(중국어) *',l=>l.crm.nameCn||l.crm.nameKo],['회사명(한국어)',l=>l.crm.nameKo],['계약번호',l=>l.crm.contractNo],['담당자',l=>l.crm.owner],['고객규모',l=>l.crm.scale],['사업영역',l=>CRM_BIZ_ZH[l.crm.bizarea]||l.crm.bizarea],['목표 고객군',l=>CRM_GROUP_ZH[l.crm.group]||l.crm.group],['매출규모',l=>l.crm.revscale],['물류비규모',l=>l.crm.logscale],['서비스타입',l=>l.crm.svctype],['목표 국가/지역',l=>l.crm.countries],['사용 택배',l=>l.crm.courier],['고객성함',l=>l.crm.contact],['고객사 연락처',l=>l.crm.phone],['고객사 이메일',l=>l.crm.email],['판매처/홈페이지',l=>l.crm.site],['유입채널',l=>l.crm.channel],['영업상태',l=>l.crm.salestatus],['알게된경로',l=>l.crm.referrer],['CRM 여부',l=>l.crm.crmFlag],['문의 내용',l=>l.crm.inquiry],['문의사항',()=>'']];
-const CRMX_REQ=[['nameKo','회사명'],['owner','담당자'],['svctype','서비스타입'],['contact','고객성함'],['phone','고객사 연락처']];
+const CRMX_REQ=[['nameKo','회사명'],['owner','담당자'],['channel','유입채널'],['svctype','서비스타입'],['contact','고객성함'],['phone','고객사 연락처']];
 const CRMX_AFTER=[['stage','세일즈 단계'],['priority','우선순위'],['monthly','예상 월간 물류 매출'],['nextDate','다음 팔로우업 날짜'],['nextAction','다음 액션']];
 /* 팀 CRM 등록 대상: 어카운트 번호가 있어도 신규 영업으로 개설한 업체(인입 구분 배분 리드·자체 발굴, 또는 구분이 비어 있고 계약 체결까지 진행)는 남긴다. 이관 고객(원래 있던 어카운트)만 뺀다(민규 지시 2026-11-30, 메이 누락 건) */
 const crmxNew=l=>!isAcct(l)||l.intake==='배분 리드'||l.intake==='자체 발굴'||(!l.intake&&l.crm.stage==='계약 체결');
@@ -792,7 +797,7 @@ const CRM_FU_TYPE={'이메일':'email','전화':'call','미팅':'meeting','방�
 /* [Hub 칸, CRM 편집 화면 id, 값 변환] */
 const CRM_SYNC=[['stage','edit-cust-stage',v=>CRM_STAGE_ID[v]||''],['salestatus','edit-cust-salestatus',v=>v],['priority','edit-cust-priority',v=>CRM_PRI_ID[v]||''],['nextDate','edit-cust-nextfu',v=>v],['nextAction','edit-cust-nextact',v=>v],
   ['monthly','edit-cust-expmrev',v=>v],['annual2','edit-cust-exprev',v=>v],['win','edit-cust-winprob',v=>v],['bizarea','edit-cust-bizarea',v=>CRM_BIZ_ZH[v]||v],['group','edit-cust-group',v=>CRM_GROUP_ZH[v]||v],
-  ['contact','edit-cust-cname',v=>v],['phone','edit-cust-phone',v=>v],['email','edit-cust-email',v=>v],['svctype','edit-cust-svctype',v=>v],['logscale','edit-cust-logscale',v=>v],['revscale','edit-cust-revscale',v=>v],['scale','edit-cust-scale',v=>v],['site','edit-cust-website',v=>v],['courier','edit-cust-courier',v=>v],['hold','edit-cust-holdreason',v=>v],['weekly','edit-cust-dynamic',v=>v],['sfOpp','edit-cust-opp',v=>v]];
+  ['channel','edit-cust-channel',v=>v],['contact','edit-cust-cname',v=>v],['phone','edit-cust-phone',v=>v],['email','edit-cust-email',v=>v],['svctype','edit-cust-svctype',v=>v],['logscale','edit-cust-logscale',v=>v],['revscale','edit-cust-revscale',v=>v],['scale','edit-cust-scale',v=>v],['site','edit-cust-website',v=>v],['courier','edit-cust-courier',v=>v],['hold','edit-cust-holdreason',v=>v],['weekly','edit-cust-dynamic',v=>v],['sfOpp','edit-cust-opp',v=>v]];
 const crmSnapOf=l=>Object.fromEntries(CRM_SYNC.map(([k])=>[k,String(l.crm[k]||'')]));
 function crmChanges(l){const s=l.crmSnap||{};return CRM_SYNC.filter(([k])=>String(l.crm[k]||'')!==String(s[k]==null?'':s[k])).map(([k,id,f])=>({key:k,label:(FIELDS.flatMap(x=>x[1]).find(i=>i[0]===k)||[k,k])[1],id,value:f(String(l.crm[k]||'')),shown:String(l.crm[k]||'')}));}
 const crmFuPending=l=>l.followups.filter(f=>!f.synced);
@@ -817,7 +822,7 @@ function inNorm(o){
     company:String(o.company||'').trim(),contact:String(o.contact||''),email:String(o.email||''),phone:String(o.phone||''),
     services:arr(o.services).filter(s=>SERVICES.includes(s)),countries:String(o.countries||''),item:String(o.item||''),
     summary:String(o.summary||''),requests:arr(o.requests),form:String(o.form||''),account:String(o.account||'').replace(/\D/g,''),nextAction:String(o.nextAction||''),nextDate:String(o.nextDate||''),
-    stage:OPT.stage.includes(o.stage)?o.stage:'초기 접촉',intake:INTAKE.includes(o.intake)?o.intake:'자체 발굴',bizarea:OPT.biz.includes(o.bizarea)?o.bizarea:''};
+    stage:OPT.stage.includes(o.stage)?o.stage:'초기 접촉',intake:INTAKE.includes(o.intake)?o.intake:'자체 발굴',bizarea:OPT.biz.includes(o.bizarea)?o.bizarea:'',channel:chNorm(o.channel)};
   it.kind=IN_KIND.includes(o.kind)?o.kind:(inMatch(it)?'기존 고객사':'신규 리드');
   if(!it.key)it.key=[it.source,it.date,it.subject,it.to].join('|');
   return it;
@@ -968,6 +973,7 @@ function inboxCard(it){
   ${m?`<div class="acts"><span class="note">기존 고객사 「${esc(m.crm.nameKo)}」와 이름이 같습니다.</span><button class="btn primary" data-act="in-log" data-id="${esc(it.id)}">활동 기록으로 추가</button></div>`
   :`<div class="ib-f"><label>회사명<input data-inf="company" data-id="${esc(it.id)}" value="${esc(it.company)}"></label>
     <label>인입 구분<select data-inf="intake" data-id="${esc(it.id)}">${INTAKE.map(x=>`<option ${x===it.intake?'selected':''}>${x}</option>`).join('')}</select></label>
+    <label>유입채널${chSel(`data-inf="channel" data-id="${esc(it.id)}"`,inChannel(it))}</label>
     <label>세일즈 단계<select data-inf="stage" data-id="${esc(it.id)}">${OPT.stage.map(x=>`<option ${x===it.stage?'selected':''}>${x}</option>`).join('')}</select></label>
     <label>SF 어카운트 번호<input data-inf="account" data-id="${esc(it.id)}" inputmode="numeric" maxlength="12" placeholder="기존 고객사로 등록할 때 입력" value="${esc(it.account)}"></label></div>
     ${inAcctHtml(it)}
@@ -1003,10 +1009,12 @@ function leadFillForm(l,form){
   return c.map(k=>lab[k]||k).concat(t);
 }
 window.leadFillForm=leadFillForm;
+/* 인입 건의 유입채널: 직접 고른 값 → 배분 양식의 유입경로 순. 둘 다 없으면 빈 값(등록 불가) */
+function inChannel(it){return chNorm(it.channel)||(it.form?chNorm(parseLead(it.form).channel):'');}
 function inRegister(it){
   const l=buildLead(parseLead(it.form||''));
   const inq=[it.summary,...it.requests.map((r,i)=>(i+1)+'. '+r)].filter(Boolean).join('\n');
-  Object.assign(l.crm,{nameKo:it.company,nameCn:l.crm.nameCn&&it.form?l.crm.nameCn:it.company,stage:it.stage,channel:l.crm.channel||(it.intake==='자체 발굴'?'SELF':'')});
+  Object.assign(l.crm,{nameKo:it.company,nameCn:l.crm.nameCn&&it.form?l.crm.nameCn:it.company,stage:it.stage,channel:inChannel(it)});
   fillBlank(l.crm,{contact:it.contact,phone:it.phone,email:it.email,bizarea:it.bizarea,countries:it.countries,nextDate:it.nextDate,nextAction:it.nextAction});
   if(it.nextAction)l.crm.nextAction=it.nextAction;if(it.nextDate)l.crm.nextDate=it.nextDate;
   if(it.form&&inq)l.crm.inquiry=l.crm.inquiry+'\n\n[메일 진행 내용]\n'+inq;else if(inq)l.crm.inquiry=inq;
@@ -1332,7 +1340,7 @@ document.addEventListener('click',async ev=>{
     case 'in-imp-go':{let o;try{o=JSON.parse($('in-json').value);}catch(x){toast('JSON 형식이 아닙니다.');break;}V.inImp=false;const r=inboxAdd(o);toast(r.added+'건을 넣었습니다.'+(r.skipped?' 중복·빈 항목 '+r.skipped+'건 제외':''));break;}
     case 'in-del':{const it=S.inbox.find(x=>x.id===b.dataset.id);if(!it)break;if(V.armed!=='in'+it.id){V.armed='in'+it.id;b.textContent='한 번 더 누르면 삭제';break;}V.armed=null;S.inSkip=[...(S.inSkip||[]),it.key].slice(-5000);S.inbox=S.inbox.filter(x=>x!==it);persist();render();break;}
     case 'in-log':{const it=S.inbox.find(x=>x.id===b.dataset.id),m=it&&inMatch(it);if(!m)break;m.followups.unshift({type:'이메일',date:it.date||today(),text:inText(it),synced:false});m.inKeys=[...(m.inKeys||[]),it.key];S.inbox=S.inbox.filter(x=>x!==it);persist();render();toast('「'+m.crm.nameKo+'」 활동 기록에 추가했습니다.');break;}
-    case 'in-reg':{const it=S.inbox.find(x=>x.id===b.dataset.id);if(!it)break;it.company=String(it.company||'').trim();if(!it.company){toast('회사명을 입력해 주세요.');break;}if(inMatch(it)){render();toast('같은 이름의 고객사가 있어 활동 기록으로 붙일 수 있습니다.');break;}const toAcct=b.dataset.to==='acct',ac=String(it.account||'').replace(/\D/g,'');if(toAcct&&!/^08\d{8}$/.test(ac)){toast('기존 고객사로 등록하려면 08로 시작하는 10자리 어카운트 번호를 입력해 주세요.');break;}it.account=toAcct?ac:'';S.leads=S.leads.filter(x=>!x.example);const n=inRegister(it);S.leads.unshift(n);S.inbox=S.inbox.filter(x=>x!==it);persist();render();toast('「'+n.crm.nameKo+'」를 '+(toAcct?'기존 고객사':'신규 영업')+'로 등록했습니다.');break;}
+    case 'in-reg':{const it=S.inbox.find(x=>x.id===b.dataset.id);if(!it)break;it.company=String(it.company||'').trim();if(!it.company){toast('회사명을 입력해 주세요.');break;}if(inMatch(it)){render();toast('같은 이름의 고객사가 있어 활동 기록으로 붙일 수 있습니다.');break;}if(!inChannel(it)){toast(CH_MSG);break;}const toAcct=b.dataset.to==='acct',ac=String(it.account||'').replace(/\D/g,'');if(toAcct&&!/^08\d{8}$/.test(ac)){toast('기존 고객사로 등록하려면 08로 시작하는 10자리 어카운트 번호를 입력해 주세요.');break;}it.account=toAcct?ac:'';S.leads=S.leads.filter(x=>!x.example);const n=inRegister(it);S.leads.unshift(n);S.inbox=S.inbox.filter(x=>x!==it);persist();render();toast('「'+n.crm.nameKo+'」를 '+(toAcct?'기존 고객사':'신규 영업')+'로 등록했습니다.');break;}
     case 'tab':V.tab=b.dataset.t;V.open=null;V.lp=1;render();break;
     case 'todo-f':V.todo=b.dataset.v;V.open=null;V.lp=1;render();break;
     case 'stage-f':V.stf=b.dataset.v;V.open=null;V.lp=1;render();break;
@@ -1342,11 +1350,11 @@ document.addEventListener('click',async ev=>{
     case 'entry':V.entry=!V.entry;render();break;
     case 'sample':V.draft=SAMPLE;$('draft').value=V.draft;$('pv').innerHTML=previewHtml();break;
     case 'clear-ex':S.leads=S.leads.filter(x=>!x.example);persist();render();break;
-    case 'register':{const p=parseLead(V.draft);if(!p.company)break;S.leads=S.leads.filter(x=>!x.example);const n=buildLead(p);S.leads.unshift(n);V.draft='';V.entry=false;V.open=n.id;V.tab='전체';persist();render();toast('등록했습니다.');break;}
+    case 'register':{const p=parseLead(V.draft);if(!p.company)break;const ch=V.fCh||chNorm(p.channel);if(!ch){toast(CH_MSG);break;}S.leads=S.leads.filter(x=>!x.example);const n=buildLead(p);n.crm.channel=ch;S.leads.unshift(n);V.draft='';V.fCh='';V.entry=false;V.open=n.id;V.tab='전체';persist();render();toast('등록했습니다.');break;}
     case 'open':V.name='lead';V.id=b.dataset.id;V.fuBody='';V.dtab=b.dataset.tab||'개요';V.actForm=null;V.qForm=null;V.qFiles=[];render();scrollTo(0,0);break;
     case 'entry-mode':V.entryMode=b.dataset.mode;V.dr=V.dr||DR0();render();break;
     case 'dr-intake':V.dr.intake=b.dataset.v;render();break;
-    case 'register-direct':{const d=V.dr;d.name=d.name.trim();if(!d.name){toast('회사명을 입력해 주세요.');break;}if(S.leads.some(x=>!x.example&&x.crm.nameKo===d.name)){toast('이미 등록된 업체입니다.');break;}S.leads=S.leads.filter(x=>!x.example);const n=directLead(d);S.leads.unshift(n);V.dr=DR0();V.entry=false;V.open=n.id;V.tab='전체';persist();render();toast('등록했습니다.');break;}
+    case 'register-direct':{const d=V.dr;d.name=d.name.trim();if(!d.name){toast('회사명을 입력해 주세요.');break;}if(!chNorm(d.ch)){toast(CH_MSG);break;}if(S.leads.some(x=>!x.example&&x.crm.nameKo===d.name)){toast('이미 등록된 업체입니다.');break;}S.leads=S.leads.filter(x=>!x.example);const n=directLead(d);S.leads.unshift(n);V.dr=DR0();V.entry=false;V.open=n.id;V.tab='전체';persist();render();toast('등록했습니다.');break;}
     case 'intake-f':V.intake=b.dataset.v;V.open=null;V.lp=1;render();break;
     case 'st-f':V.st=b.dataset.v;V.stf='전체';V.open=null;V.lp=1;render();break;
     case 'intake':l.intake=b.dataset.v;persist();render();break;
