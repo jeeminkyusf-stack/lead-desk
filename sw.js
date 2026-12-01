@@ -1,6 +1,6 @@
 // 화면 파일만 캐시한다. Supabase 등 외부 요청과 고객 데이터는 캐시하지 않는다.
-const CACHE = 'sales-hub-v2';
-const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'sales-hub-v3';
+const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-64.png'];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -36,8 +36,8 @@ self.addEventListener('push', (e) => {
   try { d = e.data.json(); } catch (x) {}
   e.waitUntil(self.registration.showNotification(d.title || 'Sales Hub', {
     body: d.body || '',
-    icon: 'icon-192.png',
-    badge: 'icon-192.png',
+    icon: 'icon-192.png?v=2',
+    badge: 'icon-192.png?v=2',
     tag: d.tag || 'sales-hub',
     lang: 'ko',
     // PC에서는 닫을 때까지 화면에 남긴다(민규 요청 2026-12-01: 팝업이 바로 사라짐). 지원하지 않는 기기는 무시한다.
