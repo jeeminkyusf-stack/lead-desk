@@ -147,18 +147,26 @@ dt{color:var(--sub);font-size:13px}dd{margin:0;overflow-wrap:anywhere}
 .bell{position:relative;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:4px;background:none;color:var(--blue-d);cursor:pointer;padding:0}
 .bell:hover,.bell[aria-expanded=true]{background:var(--bg)}
 .bell-n{position:absolute;top:2px;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#c0392b;color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center}
-#noti{position:fixed;top:calc(52px + env(safe-area-inset-top));right:12px;z-index:25;width:min(380px,calc(100vw - 24px));max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+#noti{position:fixed;top:calc(52px + env(safe-area-inset-top));right:12px;z-index:25;width:min(520px,calc(100vw - 24px));max-height:min(84vh,820px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
 #noti[hidden]{display:none}
 .noti-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:700}
 .noti-l{overflow-y:auto;overscroll-behavior:contain}
 .noti-d{padding:8px 12px 4px;font-size:11px;color:var(--sub);background:var(--bg)}
-.noti-i{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:9px 12px 9px 22px;cursor:pointer;position:relative;font:inherit;color:inherit}
-.noti-i:hover{background:var(--bg)}
-.noti-i.new::before{content:'';position:absolute;left:9px;top:15px;width:7px;height:7px;border-radius:50%;background:#c0392b}
-.noti-i b{display:block;font-size:13px;font-weight:600}
+.noti-h small{font-weight:400;font-size:12px;color:var(--sub);margin-left:6px}
+.noti-h .acts{display:flex;gap:6px}
+.noti-r{display:flex;align-items:flex-start;border-bottom:1px solid var(--line)}
+.noti-r:hover{background:var(--bg)}
+.noti-c{flex:none;width:20px;height:20px;margin:13px 0 0 14px;padding:0;border:1.5px solid var(--sub);border-radius:4px;background:var(--panel);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.noti-c:hover{border-color:var(--blue)}
+.noti-c[aria-checked=true]{background:var(--blue);border-color:var(--blue)}
+.noti-i{flex:1;min-width:0;display:block;text-align:left;border:0;background:none;padding:11px 14px 11px 22px;cursor:pointer;position:relative;font:inherit;color:inherit}
+.noti-i.new::before{content:'';position:absolute;left:8px;top:18px;width:7px;height:7px;border-radius:50%;background:#c0392b}
+.noti-i b{display:block;font-size:14px;font-weight:600}
 .noti-i.new b{font-weight:700}
-.noti-i span{display:block;font-size:12px;color:var(--sub);margin-top:2px;overflow-wrap:anywhere}
-.noti-i small{display:block;font-size:11px;color:var(--sub);margin-top:3px}
+.noti-i span{display:block;font-size:13px;color:var(--sub);margin-top:3px;overflow-wrap:anywhere}
+.noti-i small{display:block;font-size:11px;color:var(--sub);margin-top:4px}
+.noti-r.done .noti-i b{text-decoration:line-through;font-weight:500;color:var(--sub)}
+.noti-r.done .noti-i span{opacity:.7}
 .noti-e{padding:22px 12px;text-align:center;color:var(--sub);font-size:13px}
 .menu-btn{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:4px;background:none;color:var(--blue-d);cursor:pointer;padding:0}
 .menu-btn:hover{background:var(--blue-l)}
@@ -1240,7 +1248,8 @@ async function pushTest(){
 }
 /* 알림함(민규 요청 2026-12-01): 서버가 보낸 푸시 알림 기록(push_log)을 오른쪽 위 종 아이콘에서 다시 본다.
    읽음 표시는 서버에 남아 기기끼리 공유된다. 표가 없거나 조회가 실패하면 조용히 넘어간다(종 아이콘은 그대로, 목록만 비어 있음). */
-const NOTI={rows:[],open:false,at:0,busy:false};
+const NOTI={rows:[],open:false,at:0,busy:false,todoOnly:false};
+try{NOTI.todoOnly=localStorage.getItem('sales-hub-noti-todo')==='1';}catch(e){}
 const notiUnread=()=>NOTI.rows.filter(r=>!r.read_at).length;
 function notiWhen(iso){const d=new Date(iso),p=n=>String(n).padStart(2,'0');return p(d.getHours())+':'+p(d.getMinutes());}
 function notiDay(iso){const d=today(new Date(iso)),t=today(),y=today(new Date(Date.now()-864e5));return d===t?'오늘':d===y?'어제':(+d.slice(5,7))+'/'+(+d.slice(8,10))+' ('+'일월화수목금토'[new Date(iso).getDay()]+')';}
@@ -1256,15 +1265,24 @@ function paintBell(){
 function paintNoti(){
   const e=$('noti');if(!e)return;
   e.hidden=!NOTI.open;if(!NOTI.open)return;
+  /* 체크리스트(민규 요청 2026-12-01): 항목 왼쪽 칸을 눌러 처리 완료를 표시한다. 읽음과 별개이고 서버에 남아 기기끼리 공유된다. */
+  const old=e.querySelector('.noti-l'),top=old?old.scrollTop:0,todo=NOTI.rows.filter(r=>!r.done_at).length;
   let day='';
-  const list=NOTI.rows.map(r=>{const d=notiDay(r.sent_at),h=d!==day?`<div class="noti-d">${esc(d)}</div>`:'';day=d;
-    return h+`<button class="noti-i ${r.read_at?'':'new'}" data-act="noti-open" data-id="${r.id}"><b>${esc(r.title)}</b>${r.body?`<span>${esc(r.body)}</span>`:''}<small>${esc(notiWhen(r.sent_at))} · ${r.kind==='meeting'?'미팅 알림':'할 일 알림'}${r.delivered?'':' · 기기 미도착'}</small></button>`;}).join('');
-  e.innerHTML=`<div class="noti-h"><span>알림함</span>${notiUnread()?'<button class="btn sm" data-act="noti-all">모두 읽음</button>':''}</div><div class="noti-l">${list||'<div class="noti-e">최근 60일 동안 받은 알림이 없습니다.</div>'}</div>`;
+  const list=NOTI.rows.filter(r=>!NOTI.todoOnly||!r.done_at).map(r=>{const d=notiDay(r.sent_at),h=d!==day?`<div class="noti-d">${esc(d)}</div>`:'';day=d;
+    return h+`<div class="noti-r ${r.done_at?'done':''}"><button class="noti-c" data-act="noti-done" data-id="${r.id}" role="checkbox" aria-checked="${r.done_at?'true':'false'}" aria-label="${esc(r.title)} 처리 완료">${r.done_at?'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 7.5l2.8 2.8L11 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}</button><button class="noti-i ${r.read_at?'':'new'}" data-act="noti-open" data-id="${r.id}"><b>${esc(r.title)}</b>${r.body?`<span>${esc(r.body)}</span>`:''}<small>${esc(notiWhen(r.sent_at))} · ${r.kind==='meeting'?'미팅 알림':'할 일 알림'}${r.delivered?'':' · 기기 미도착'}${r.done_at?' · 처리 완료':''}</small></button></div>`;}).join('');
+  e.innerHTML=`<div class="noti-h"><span>알림함 <small>미처리 ${todo}건</small></span><span class="acts"><button class="btn sm ${NOTI.todoOnly?'primary':''}" data-act="noti-filter" aria-pressed="${NOTI.todoOnly?'true':'false'}">미처리만</button>${notiUnread()?'<button class="btn sm" data-act="noti-all">모두 읽음</button>':''}</span></div><div class="noti-l">${list||`<div class="noti-e">${NOTI.rows.length?'미처리 알림이 없습니다.':'최근 60일 동안 받은 알림이 없습니다.'}</div>`}</div>`;
+  const now=e.querySelector('.noti-l');if(now)now.scrollTop=top;
+}
+async function notiDone(id){
+  const r=NOTI.rows.find(x=>x.id===id);if(!r)return;
+  const was=r.done_at,wasRead=r.read_at,at=new Date().toISOString(),set=was?{done_at:null}:{done_at:at,read_at:r.read_at||at};
+  Object.assign(r,set);paintBell();
+  try{await rest('push_log?id=eq.'+id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(set)});}catch(e){r.done_at=was;r.read_at=wasRead;paintBell();toast('체크를 저장하지 못했습니다.');}
 }
 async function loadNoti(){
   if(NOTI.busy||!sess||!loaded)return;
   NOTI.busy=true;
-  try{const r=await rest('push_log?select=id,sent_at,kind,title,body,lead_id,meeting_id,delivered,read_at&order=sent_at.desc,id.desc&limit=80');if(Array.isArray(r)){NOTI.rows=r;NOTI.at=Date.now();}}catch(e){NOTI.at=Date.now();}
+  try{const r=await rest('push_log?select=id,sent_at,kind,title,body,lead_id,meeting_id,delivered,read_at,done_at&order=sent_at.desc,id.desc&limit=80');if(Array.isArray(r)){NOTI.rows=r;NOTI.at=Date.now();}}catch(e){NOTI.at=Date.now();}
   NOTI.busy=false;paintBell();
 }
 async function notiRead(ids){
@@ -1327,6 +1345,8 @@ document.addEventListener('click',async ev=>{
     case 'p-test':pushTest();break;
     case 'noti':NOTI.open=!NOTI.open;paintBell();if(NOTI.open)loadNoti();break;
     case 'noti-all':notiRead(NOTI.rows.map(r=>r.id));break;
+    case 'noti-done':notiDone(+b.dataset.id);break;
+    case 'noti-filter':NOTI.todoOnly=!NOTI.todoOnly;try{localStorage.setItem('sales-hub-noti-todo',NOTI.todoOnly?'1':'0');}catch(e){}paintNoti();break;
     case 'noti-open':{const r=NOTI.rows.find(x=>x.id===+b.dataset.id);if(!r)break;NOTI.open=false;notiRead([r.id]);
       if(r.kind==='meeting'){V.name='meetings';render();scrollTo(0,0);}
       else if(r.lead_id&&S.leads.some(x=>x.id===r.lead_id)){V.name='lead';V.id=r.lead_id;V.fuBody='';V.dtab='개요';V.actForm=null;V.qForm=null;V.qFiles=[];render();scrollTo(0,0);}
