@@ -40,6 +40,8 @@ self.addEventListener('push', (e) => {
     badge: 'icon-192.png',
     tag: d.tag || 'sales-hub',
     lang: 'ko',
+    // PC에서는 닫을 때까지 화면에 남긴다(민규 요청 2026-12-01: 팝업이 바로 사라짐). 지원하지 않는 기기는 무시한다.
+    requireInteraction: true,
   }));
 });
 
@@ -47,7 +49,8 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-      if (list.length) return list[0].focus();
+      // 열려 있는 화면이 있으면 앞으로 가져오고 알림함을 펼치게 한다
+      if (list.length) return list[0].focus().then((c) => { (c || list[0]).postMessage({ noti: 1 }); });
       return self.clients.openWindow(self.registration.scope);
     })
   );
