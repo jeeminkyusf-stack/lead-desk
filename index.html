@@ -167,6 +167,11 @@ dt{color:var(--sub);font-size:13px}dd{margin:0;overflow-wrap:anywhere}
 .noti-i small{display:block;font-size:11px;color:var(--sub);margin-top:4px}
 .noti-r.done .noti-i b{text-decoration:line-through;font-weight:500;color:var(--sub)}
 .noti-r.done .noti-i span{opacity:.7}
+.noti-f{padding:10px 14px 12px 48px;background:var(--blue-l);border-bottom:1px solid var(--line);display:grid;gap:8px}
+.noti-f label{display:grid;gap:3px;font-size:11px;color:var(--sub)}
+.noti-f input{height:30px;padding:0 8px;border:1px solid var(--line);border-radius:4px;font:inherit;font-size:13px;color:var(--ink);background:var(--panel);min-width:0}
+.noti-q{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.noti-f .acts{justify-content:flex-end;flex-wrap:wrap}
 .noti-e{padding:22px 12px;text-align:center;color:var(--sub);font-size:13px}
 .menu-btn{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:4px;background:none;color:var(--blue-d);cursor:pointer;padding:0}
 .menu-btn:hover{background:var(--blue-l)}
@@ -511,8 +516,11 @@ async function pullRemote(){
     else{if(i>=0)S.leads.splice(i,1);if(j>=0)S.inbox.splice(j,1);(next.inbox?S.inbox:S.leads).unshift(next);}
     synced.lead[r.id]=srvJson;n++;
   });
+  if(n&&applyPendingForms())setTimeout(persist,0);
   return n;
 }
+/* 커넥터가 바로 등록한 업체의 배분 양식 원문(formPending): Hub가 읽을 때 빈 칸만 채운다(민규 결정 2026-12-01, 인입함 선별 폐지) */
+function applyPendingForms(){let n=0;S.leads.forEach(l=>{if(!l.formPending)return;const f=l.formPending;try{const done=leadFillForm(l,f);delete l.formPending;l.history.push({at:new Date().toISOString(),text:'배분 양식 원문으로 빈 칸 채움: '+(done.join(', ')||'채울 칸 없음')});n++;}catch(e){}});return n;}
 let pulling=false;
 async function refresh(){
   if(pulling||document.visibilityState!=='visible'||!sess||!loaded||syncing||V.mForm||V.entry)return;
@@ -582,8 +590,10 @@ async function loadServer(){
   if(st&&st[0]&&st[0].value&&!S.pendingSync){S.owner=st[0].value.owner||S.owner||'';S.lastBackup=st[0].value.lastBackup||S.lastBackup||null;S.inSkip=st[0].value.inSkip||S.inSkip||[];S.salesId=st[0].value.salesId||S.salesId||'';synced.settings=settingsJson();}
   if(hasRev){srvRev={};rows.forEach(r=>{srvRev[r.id]=r.rev;});}
   S.leads.forEach(norm);
+  const pf=applyPendingForms();
   S.meetings.forEach(m=>{if(!m.lead_id||!S.leads.some(l=>l.id===m.lead_id))m.lead_id=leadIdByName(m.company);});
   loaded=true;
+  if(pf)persist();
   await sync();
 }
 async function boot(){
@@ -974,6 +984,7 @@ function inboxCard(it){
   const m=inMatch(it),neu=it.kind==='신규 리드'&&!m;
   const meta=[it.source,shortDate(it.date),it.to&&('받는 사람 '+it.to),it.account&&('AC '+it.account+' → 기존 고객사로 등록')].filter(Boolean).join(' · ');
   return `<div class="box ib" data-in="${esc(it.id)}"><div class="dh"><h3>${esc(it.company||'회사명 미확인')} <span class="tag ${neu?'t-new':'t-none'}">${neu?'신규 리드':'기존 고객사'}</span></h3><button class="link" data-act="in-del" data-id="${esc(it.id)}">삭제</button></div>
+  ${it.why?`<div class="notice"><span>확인 필요: ${esc(it.why)}</span></div>`:''}
   <p class="note">${esc(meta)}${it.subject?'<br>제목: '+esc(it.subject):''}${it.form?'<br>배분 양식 원문 연결됨 · 등록 시 기업정보·문의 담당자·확인 필요 항목이 함께 들어갑니다':''}</p>
   ${it.summary?`<p>${esc(it.summary)}</p>`:''}
   ${it.requests.length?`<ol class="ib-req">${it.requests.map(r=>`<li>${esc(r)}</li>`).join('')}</ol>`:''}
@@ -998,7 +1009,7 @@ function inAcctHtml(it){
 function viewInbox(){
   const list=[...S.inbox].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   return `<div class="head"><h1>인입함</h1><button class="btn" data-act="in-imp">${V.inImp?'가져오기 닫기':'JSON 가져오기'}</button></div>
-  <p class="note">메일·메신저에서 읽어 온 건입니다. 내용을 확인한 뒤 고객사로 등록하거나, 기존 고객사의 활동 기록으로 붙이세요. 등록 전까지는 고객사 목록·일정·팀 CRM에 나타나지 않습니다.</p>
+  <p class="note">Claude가 새 업체는 바로 신규 영업으로 등록합니다. 여기에는 확인이 필요한 건(이름이 비슷한 업체가 있거나 어카운트 마스터에 같은 이름이 있음)만 남습니다. 같은 업체면 활동 기록으로 붙이고, 다른 업체면 등록하세요.</p>
   ${V.inImp?`<section class="panel"><textarea id="in-json" rows="8" placeholder='[{"company":"…","source":"보낸 메일","date":"2026-11-13","subject":"…","summary":"…"}]'></textarea><div class="acts"><button class="btn primary" data-act="in-imp-go">인입함에 넣기</button></div></section>`:''}
   ${list.length?list.map(inboxCard).join(''):'<div class="empty">새로 들어온 건이 없습니다.</div>'}`;
 }
@@ -1262,14 +1273,33 @@ function paintBell(){
   try{if('setAppBadge' in navigator){if(u&&!off)navigator.setAppBadge(u);else navigator.clearAppBadge();}}catch(e){}
   paintNoti();
 }
-function paintNoti(){
+/* 체크와 다음 날짜 연결(민규 지시 2026-12-01): 할 일 알림을 체크할 때 그 업체의 다음 날짜가 오늘이거나 지났으면
+   다음 액션·날짜를 바로 적게 한다. 날짜를 바꿔야 다음 평일 알림이 멈춘다. 날짜를 그대로 두고 체크만 할 수도 있다. */
+function notiWeekday(n){const d=new Date();d.setDate(d.getDate()+n);while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()+1);return today(d);}
+function notiNeedsNext(r){if(r.done_at||r.kind!=='lead'||!r.lead_id)return null;const l=S.leads.find(x=>x.id===r.lead_id);if(!l||isClosed(l))return null;const d=l.crm.nextDate||'';return !d||d<=today()?l:null;}
+function notiFormHtml(){
+  const f=NOTI.form;
+  return `<div class="noti-f"><label>다음 액션<input data-nf="action" maxlength="200" value="${esc(f.action)}" placeholder="다음에 할 일"></label><label>다음 날짜<span class="noti-q"><input type="date" data-nf="date" min="${esc(addDays(1))}" value="${esc(f.date)}"><button class="btn sm" data-act="noti-q" data-n="1">내일</button><button class="btn sm" data-act="noti-q" data-n="3">3일 뒤</button><button class="btn sm" data-act="noti-q" data-n="7">1주 뒤</button></span></label><div class="acts"><button class="btn sm" data-act="noti-cancel">취소</button><button class="btn sm" data-act="noti-keep">날짜 그대로 체크</button><button class="btn sm primary" data-act="noti-save">저장하고 체크</button></div></div>`;
+}
+function notiSave(){
+  const f=NOTI.form;if(!f)return;
+  const r=NOTI.rows.find(x=>x.id===f.id),l=r&&S.leads.find(x=>x.id===r.lead_id);
+  if(!l){NOTI.form=null;paintNoti(true);return;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(f.date)||f.date<=today()){toast('다음 날짜를 내일 이후로 넣어 주세요.');return;}
+  const pa=l.crm.nextAction||'',pd=l.crm.nextDate||'',na=String(f.action||'').trim();
+  l.crm.nextAction=na;l.crm.nextDate=f.date;
+  l.history.push({at:new Date().toISOString(),text:'알림함에서 처리: 다음 액션 「'+(pa||'—')+'」('+(pd||'—')+') → 「'+(na||'—')+'」('+f.date+')'});
+  NOTI.form=null;persist();render();notiDone(f.id);toast('다음 날짜를 '+f.date+'로 바꿨습니다.');
+}
+function paintNoti(force){
   const e=$('noti');if(!e)return;
-  e.hidden=!NOTI.open;if(!NOTI.open)return;
+  e.hidden=!NOTI.open;if(!NOTI.open){NOTI.form=null;return;}
   /* 체크리스트(민규 요청 2026-12-01): 항목 왼쪽 칸을 눌러 처리 완료를 표시한다. 읽음과 별개이고 서버에 남아 기기끼리 공유된다. */
+  if(!force&&NOTI.form&&e.querySelector('.noti-f'))return; /* 입력 중에는 1분 갱신이 입력 칸을 다시 그리지 않게 한다 */
   const old=e.querySelector('.noti-l'),top=old?old.scrollTop:0,todo=NOTI.rows.filter(r=>!r.done_at).length;
   let day='';
   const list=NOTI.rows.filter(r=>!NOTI.todoOnly||!r.done_at).map(r=>{const d=notiDay(r.sent_at),h=d!==day?`<div class="noti-d">${esc(d)}</div>`:'';day=d;
-    return h+`<div class="noti-r ${r.done_at?'done':''}"><button class="noti-c" data-act="noti-done" data-id="${r.id}" role="checkbox" aria-checked="${r.done_at?'true':'false'}" aria-label="${esc(r.title)} 처리 완료">${r.done_at?'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 7.5l2.8 2.8L11 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}</button><button class="noti-i ${r.read_at?'':'new'}" data-act="noti-open" data-id="${r.id}"><b>${esc(r.title)}</b>${r.body?`<span>${esc(r.body)}</span>`:''}<small>${esc(notiWhen(r.sent_at))} · ${r.kind==='meeting'?'미팅 알림':'할 일 알림'}${r.delivered?'':' · 기기 미도착'}${r.done_at?' · 처리 완료':''}</small></button></div>`;}).join('');
+    return h+`<div class="noti-r ${r.done_at?'done':''}"><button class="noti-c" data-act="noti-done" data-id="${r.id}" role="checkbox" aria-checked="${r.done_at?'true':'false'}" aria-label="${esc(r.title)} 처리 완료">${r.done_at?'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 7.5l2.8 2.8L11 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}</button><button class="noti-i ${r.read_at?'':'new'}" data-act="noti-open" data-id="${r.id}"><b>${esc(r.title)}</b>${r.body?`<span>${esc(r.body)}</span>`:''}<small>${esc(notiWhen(r.sent_at))} · ${r.kind==='meeting'?'미팅 알림':'할 일 알림'}${r.delivered?'':' · 기기 미도착'}${r.done_at?' · 처리 완료':''}</small></button></div>`+(NOTI.form&&NOTI.form.id===r.id?notiFormHtml():'');}).join('');
   e.innerHTML=`<div class="noti-h"><span>알림함 <small>미처리 ${todo}건</small></span><span class="acts"><button class="btn sm ${NOTI.todoOnly?'primary':''}" data-act="noti-filter" aria-pressed="${NOTI.todoOnly?'true':'false'}">미처리만</button>${notiUnread()?'<button class="btn sm" data-act="noti-all">모두 읽음</button>':''}</span></div><div class="noti-l">${list||`<div class="noti-e">${NOTI.rows.length?'미처리 알림이 없습니다.':'최근 60일 동안 받은 알림이 없습니다.'}</div>`}</div>`;
   const now=e.querySelector('.noti-l');if(now)now.scrollTop=top;
 }
@@ -1345,8 +1375,15 @@ document.addEventListener('click',async ev=>{
     case 'p-test':pushTest();break;
     case 'noti':NOTI.open=!NOTI.open;paintBell();if(NOTI.open)loadNoti();break;
     case 'noti-all':notiRead(NOTI.rows.map(r=>r.id));break;
-    case 'noti-done':notiDone(+b.dataset.id);break;
-    case 'noti-filter':NOTI.todoOnly=!NOTI.todoOnly;try{localStorage.setItem('sales-hub-noti-todo',NOTI.todoOnly?'1':'0');}catch(e){}paintNoti();break;
+    case 'noti-done':{const id=+b.dataset.id,r=NOTI.rows.find(x=>x.id===id),nl=r&&notiNeedsNext(r);
+      if(nl){NOTI.form=NOTI.form&&NOTI.form.id===id?null:{id,action:nl.crm.nextAction||'',date:''};paintNoti(true);const i=document.querySelector('#noti [data-nf="action"]');if(i)i.focus();}
+      else{NOTI.form=null;await notiDone(id);paintNoti(true);}
+      break;}
+    case 'noti-q':if(NOTI.form){NOTI.form.date=notiWeekday(+b.dataset.n);paintNoti(true);}break;
+    case 'noti-cancel':NOTI.form=null;paintNoti(true);break;
+    case 'noti-keep':if(NOTI.form){const id=NOTI.form.id;NOTI.form=null;await notiDone(id);paintNoti(true);}break;
+    case 'noti-save':notiSave();break;
+    case 'noti-filter':NOTI.todoOnly=!NOTI.todoOnly;NOTI.form=null;try{localStorage.setItem('sales-hub-noti-todo',NOTI.todoOnly?'1':'0');}catch(e){}paintNoti(true);break;
     case 'noti-open':{const r=NOTI.rows.find(x=>x.id===+b.dataset.id);if(!r)break;NOTI.open=false;notiRead([r.id]);
       if(r.kind==='meeting'){V.name='meetings';render();scrollTo(0,0);}
       else if(r.lead_id&&S.leads.some(x=>x.id===r.lead_id)){V.name='lead';V.id=r.lead_id;V.fuBody='';V.dtab='개요';V.actForm=null;V.qForm=null;V.qFiles=[];render();scrollTo(0,0);}
@@ -1452,6 +1489,8 @@ try{if(localStorage.getItem('sales-hub-rail')==='1')document.body.classList.add(
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.body.classList.remove('rail-open');if(NOTI.open){NOTI.open=false;paintBell();}}});
 /* 알림함: 1분마다, 화면으로 돌아올 때, 알림 팝업을 눌러 들어왔을 때 다시 읽는다 */
 setInterval(notiTick,60000);
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.nf&&NOTI.form)NOTI.form[t.dataset.nf]=t.value;});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.dataset&&e.target.dataset.nf&&NOTI.form){e.preventDefault();notiSave();}});
 document.addEventListener('visibilitychange',notiTick);
 try{navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.noti){NOTI.open=true;paintBell();loadNoti();}});}catch(e){}
 document.addEventListener('visibilitychange',async()=>{
