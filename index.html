@@ -296,7 +296,7 @@ const SVC_RULE={
 const classify=t=>SERVICES.filter(s=>SVC_RULE[s].test(t||''));
 const CRM_SVC={'특송':['택배 (전자상거래)','택배 (표준)'],'풀필먼트':['물류배송 (3PL)','공급망 창고배송'],'포워딩':['화물운송대리 (항공사)','화물운송 (해운)']};
 const OPT={
-  channel:['SELF','WA','BA','CS','MKT','MKT-PJT','MKT-AI'],scale:['중소기업','중견기업','대기업'],
+  channel:['SELF','WA','BA','CS','MKT'],/* CRM의 MKT-PJT·MKT-AI는 Hub에서 MKT 하나로 묶음(민규 지시 2026-12-01) */scale:['중소기업','중견기업','대기업'],
   biz:['뷰티','패션','식품•건강','전자•IT','공업•제조','반도체•하이테크산업','생활•소비재','이커머스•유통','물류•서비스'],
   rev:['10억 미만','10억~50억','50억~100억','100억~500억','500억~1000억','1000억 이상'],
   svc:['물류배송 (3PL)','택배 (전자상거래)','택배 (표준)','화물운송대리 (항공사)','화물운송 (해운)','공급망 창고배송','인바운드 (수입)'],
@@ -418,7 +418,7 @@ function buildLead(p){
     followups:[],intake:'배분 리드',mix:[],markets:[],quotes:[],history:[],track:{stage:'리드',salestatus:'진행중'}};
 }
 /* 유입채널: CRM 선택지 값만 받는다. 마케팅 비용 배분 KPI라 등록 때 필수(민규 지시 2026-12-01, 더 라티브 CRM 유입채널 공란 실측) */
-const chNorm=v=>{const s=String(v||'').trim().toUpperCase();if(!s)return '';const o=OPT.channel.slice().sort((a,b)=>b.length-a.length);return o.find(c=>c===s)||o.find(c=>s.startsWith(c)&&!/[A-Z0-9-]/.test(s.charAt(c.length)))||'';};
+const chNorm=v=>{const s=String(v||'').trim().toUpperCase().replace(/^MKT-(PJT|AI)(?![A-Z0-9])/,'MKT');if(!s)return '';const o=OPT.channel.slice().sort((a,b)=>b.length-a.length);return o.find(c=>c===s)||o.find(c=>s.startsWith(c)&&!/[A-Z0-9-]/.test(s.charAt(c.length)))||'';};
 const chSel=(attr,v)=>`<select ${attr}><option value="">선택 (필수)</option>${OPT.channel.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select>`;
 const CH_MSG='유입채널(SELF·WA·BA·CS·MKT 등)을 선택해 주세요. 마케팅 비용 배분 KPI 기준입니다.';
 /* 배분 양식 없이 직접 등록 (이관 고객·자체 발굴) */
