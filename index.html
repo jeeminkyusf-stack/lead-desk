@@ -1318,7 +1318,7 @@ function paintNoti(force){
   let day='';
   const list=rows.filter(r=>!NOTI.todoOnly||!r.done_at).map(r=>{const d=notiDay(r.sent_at),h=d!==day?`<div class="noti-d">${esc(d)}</div>`:'';day=d;
     return h+`<div class="noti-r ${r.done_at?'done':''}"><button class="noti-c" data-act="noti-done" data-id="${r.id}" role="checkbox" aria-checked="${r.done_at?'true':'false'}" aria-label="${esc(r.title)} 처리 완료">${r.done_at?'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 7.5l2.8 2.8L11 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}</button><div class="noti-i ${r.read_at?'':'new'}" data-act="noti-text" data-id="${r.id}"><b>${esc(r.title)}</b>${r.body?`<span>${esc(r.body)}</span>`:''}<small>${esc(notiWhen(r.sent_at))} · ${r.kind==='meeting'?'미팅 알림':'할 일 알림'}${r.delivered?'':' · 기기 미도착'}${r.done_at?' · 처리 완료':(notiTimes(r)>1?' · '+notiTimes(r)+'일째 알림':'')}</small>${r.kind==='meeting'||r.lead_id?`<button class="noti-go" data-act="noti-open" data-id="${r.id}">${r.kind==='meeting'?'미팅 열기':'업체 열기'}</button>`:''}</div></div>`+(NOTI.form&&NOTI.form.id===r.id?notiFormHtml():'');}).join('');
-  e.innerHTML=`<div class="noti-h"><span>알림함 <small>미처리 ${todo}건</small></span><span class="acts"><button class="btn sm ${NOTI.todoOnly?'primary':''}" data-act="noti-filter" aria-pressed="${NOTI.todoOnly?'true':'false'}">미처리만</button>${notiUnread()?'<button class="btn sm" data-act="noti-all">모두 읽음</button>':''}</span></div><div class="noti-l">${list||`<div class="noti-e">${NOTI.rows.length?'미처리 알림이 없습니다.':'최근 60일 동안 받은 알림이 없습니다.'}</div>`}</div>`;
+  e.innerHTML=`<div class="noti-h"><span>알림함 <small>미처리 ${todo}건</small></span><span class="acts"><button class="btn sm ${NOTI.todoOnly?'primary':''}" data-act="noti-filter" aria-pressed="${NOTI.todoOnly?'true':'false'}">미처리만</button>${notiUnread()?'<button class="btn sm" data-act="noti-all">모두 읽음</button>':''}<button class="btn sm" data-act="noti" aria-label="알림함 닫기">닫기</button></span></div><div class="noti-l">${list||`<div class="noti-e">${NOTI.rows.length?'미처리 알림이 없습니다.':'최근 60일 동안 받은 알림이 없습니다.'}</div>`}</div>`;
   const now=e.querySelector('.noti-l');if(now)now.scrollTop=top;
 }
 async function notiDone(id){
@@ -1373,10 +1373,12 @@ function dirty(l){l.crmSynced=false;const p=$('sync-pill');if(p)p.textContent='�
 function backup(){const u=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='lead-desk-backup-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);S.lastBackup=new Date().toISOString();persist();render();toast('백업 파일을 저장했습니다.');}
 /* 알림함 안에서 누르기 시작한 동작(글자 드래그 선택 등)은 밖에서 손을 떼도 바깥 클릭으로 보지 않는다 */
 let notiDown=false;
+const notiNarrow=()=>matchMedia('(max-width:720px)').matches;
 document.addEventListener('pointerdown',e=>{notiDown=!!(e.target.closest&&e.target.closest('#noti'));},true);
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');
-  if(NOTI.open&&!notiDown&&!ev.target.closest('#noti')&&!(b&&b.dataset.act==='noti')){NOTI.open=false;paintBell();}
+  /* PC에서는 바깥(업체 목록·상세)을 눌러도 알림함을 닫지 않는다(민규 지적 2026-12-08: 다른 업체를 누르면 꺼짐). 닫기는 종 아이콘·닫기 버튼·Esc. 좁은 화면은 알림함이 화면을 덮으므로 예전대로 닫는다 */
+  if(NOTI.open&&notiNarrow()&&!notiDown&&!ev.target.closest('#noti')&&!(b&&b.dataset.act==='noti')){NOTI.open=false;paintBell();}
   if(!b)return;
   const a=b.dataset.act,l=leadOf(),i=+b.dataset.i;
   if(a!=='del'&&a!=='m-del'&&a!=='q-del'&&a!=='in-del')V.armed=null;
@@ -1415,7 +1417,7 @@ document.addEventListener('click',async ev=>{
     case 'noti-save':notiSave();break;
     case 'noti-hold':notiHold();break;
     case 'noti-filter':NOTI.todoOnly=!NOTI.todoOnly;NOTI.form=null;try{localStorage.setItem('sales-hub-noti-todo',NOTI.todoOnly?'1':'0');}catch(e){}paintNoti(true);break;
-    case 'noti-open':{const r=NOTI.rows.find(x=>x.id===+b.dataset.id);if(!r)break;NOTI.open=false;notiRead([r.id]);
+    case 'noti-open':{const r=NOTI.rows.find(x=>x.id===+b.dataset.id);if(!r)break;if(notiNarrow())NOTI.open=false;notiRead([r.id]);
       if(r.kind==='meeting'){V.name='meetings';render();scrollTo(0,0);}
       else if(r.lead_id&&S.leads.some(x=>x.id===r.lead_id)){V.name='lead';V.id=r.lead_id;V.fuBody='';V.dtab='개요';V.actForm=null;V.qForm=null;V.qFiles=[];render();scrollTo(0,0);}
       else{paintBell();toast('이 업체는 지금 목록에 없습니다.');}
