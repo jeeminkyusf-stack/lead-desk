@@ -161,7 +161,9 @@ dt{color:var(--sub);font-size:13px}dd{margin:0;overflow-wrap:anywhere}
 .noti-c{flex:none;width:20px;height:20px;margin:13px 0 0 14px;padding:0;border:1.5px solid var(--sub);border-radius:4px;background:var(--panel);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .noti-c:hover{border-color:var(--blue)}
 .noti-c[aria-checked=true]{background:var(--blue);border-color:var(--blue)}
-.noti-i{flex:1;min-width:0;display:block;text-align:left;border:0;background:none;padding:11px 14px 11px 22px;cursor:pointer;position:relative;font:inherit;color:inherit}
+.noti-i{flex:1;min-width:0;display:block;text-align:left;border:0;background:none;padding:11px 14px 11px 22px;cursor:default;position:relative;font:inherit;color:inherit}
+.noti-go{margin-top:6px;padding:2px 8px;border:1px solid var(--line);border-radius:4px;background:var(--panel);font:inherit;font-size:11px;color:var(--blue);cursor:pointer}
+.noti-go:hover{border-color:var(--blue)}
 .noti-i.new::before{content:'';position:absolute;left:8px;top:18px;width:7px;height:7px;border-radius:50%;background:#c0392b}
 .noti-i b{display:block;font-size:14px;font-weight:600}
 .noti-i.new b{font-weight:700}
@@ -1315,7 +1317,7 @@ function paintNoti(force){
   const old=e.querySelector('.noti-l'),top=old?old.scrollTop:0,rows=notiRows(),todo=rows.filter(r=>!r.done_at).length;
   let day='';
   const list=rows.filter(r=>!NOTI.todoOnly||!r.done_at).map(r=>{const d=notiDay(r.sent_at),h=d!==day?`<div class="noti-d">${esc(d)}</div>`:'';day=d;
-    return h+`<div class="noti-r ${r.done_at?'done':''}"><button class="noti-c" data-act="noti-done" data-id="${r.id}" role="checkbox" aria-checked="${r.done_at?'true':'false'}" aria-label="${esc(r.title)} 처리 완료">${r.done_at?'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 7.5l2.8 2.8L11 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}</button><button class="noti-i ${r.read_at?'':'new'}" data-act="noti-open" data-id="${r.id}"><b>${esc(r.title)}</b>${r.body?`<span>${esc(r.body)}</span>`:''}<small>${esc(notiWhen(r.sent_at))} · ${r.kind==='meeting'?'미팅 알림':'할 일 알림'}${r.delivered?'':' · 기기 미도착'}${r.done_at?' · 처리 완료':(notiTimes(r)>1?' · '+notiTimes(r)+'일째 알림':'')}</small></button></div>`+(NOTI.form&&NOTI.form.id===r.id?notiFormHtml():'');}).join('');
+    return h+`<div class="noti-r ${r.done_at?'done':''}"><button class="noti-c" data-act="noti-done" data-id="${r.id}" role="checkbox" aria-checked="${r.done_at?'true':'false'}" aria-label="${esc(r.title)} 처리 완료">${r.done_at?'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 7.5l2.8 2.8L11 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}</button><div class="noti-i ${r.read_at?'':'new'}" data-act="noti-text" data-id="${r.id}"><b>${esc(r.title)}</b>${r.body?`<span>${esc(r.body)}</span>`:''}<small>${esc(notiWhen(r.sent_at))} · ${r.kind==='meeting'?'미팅 알림':'할 일 알림'}${r.delivered?'':' · 기기 미도착'}${r.done_at?' · 처리 완료':(notiTimes(r)>1?' · '+notiTimes(r)+'일째 알림':'')}</small>${r.kind==='meeting'||r.lead_id?`<button class="noti-go" data-act="noti-open" data-id="${r.id}">${r.kind==='meeting'?'미팅 열기':'업체 열기'}</button>`:''}</div></div>`+(NOTI.form&&NOTI.form.id===r.id?notiFormHtml():'');}).join('');
   e.innerHTML=`<div class="noti-h"><span>알림함 <small>미처리 ${todo}건</small></span><span class="acts"><button class="btn sm ${NOTI.todoOnly?'primary':''}" data-act="noti-filter" aria-pressed="${NOTI.todoOnly?'true':'false'}">미처리만</button>${notiUnread()?'<button class="btn sm" data-act="noti-all">모두 읽음</button>':''}</span></div><div class="noti-l">${list||`<div class="noti-e">${NOTI.rows.length?'미처리 알림이 없습니다.':'최근 60일 동안 받은 알림이 없습니다.'}</div>`}</div>`;
   const now=e.querySelector('.noti-l');if(now)now.scrollTop=top;
 }
@@ -1369,9 +1371,12 @@ async function copyText(t,done){
 const leadOf=()=>S.leads.find(x=>x.id===(V.name==='lead'?V.id:V.open));
 function dirty(l){l.crmSynced=false;const p=$('sync-pill');if(p)p.textContent='팀 CRM 미반영';}
 function backup(){const u=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='lead-desk-backup-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);S.lastBackup=new Date().toISOString();persist();render();toast('백업 파일을 저장했습니다.');}
+/* 알림함 안에서 누르기 시작한 동작(글자 드래그 선택 등)은 밖에서 손을 떼도 바깥 클릭으로 보지 않는다 */
+let notiDown=false;
+document.addEventListener('pointerdown',e=>{notiDown=!!(e.target.closest&&e.target.closest('#noti'));},true);
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');
-  if(NOTI.open&&!ev.target.closest('#noti')&&!(b&&b.dataset.act==='noti')){NOTI.open=false;paintBell();}
+  if(NOTI.open&&!notiDown&&!ev.target.closest('#noti')&&!(b&&b.dataset.act==='noti')){NOTI.open=false;paintBell();}
   if(!b)return;
   const a=b.dataset.act,l=leadOf(),i=+b.dataset.i;
   if(a!=='del'&&a!=='m-del'&&a!=='q-del'&&a!=='in-del')V.armed=null;
@@ -1399,6 +1404,10 @@ document.addEventListener('click',async ev=>{
     case 'noti-done':{const id=+b.dataset.id,r=NOTI.rows.find(x=>x.id===id),nl=r&&notiNeedsNext(r);
       if(nl){NOTI.form=NOTI.form&&NOTI.form.id===id?null:{id,action:nl.crm.nextAction||'',date:''};paintNoti(true);const i=document.querySelector('#noti [data-nf="action"]');if(i)i.focus();}
       else{NOTI.form=null;await notiDone(id);paintNoti(true);}
+      break;}
+    /* 글자를 눌러도 알림함이 닫히지 않게 한다(민규 지적 2026-12-08). 글자는 입력 칸만 열고, 업체 화면 이동은 「업체 열기」 버튼으로 분리 */
+    case 'noti-text':{const id=+b.dataset.id,r=NOTI.rows.find(x=>x.id===id);if(!r)break;notiRead([id]);const nl=notiNeedsNext(r);
+      if(nl&&!(NOTI.form&&NOTI.form.id===id)){NOTI.form={id,action:nl.crm.nextAction||'',date:''};paintNoti(true);}
       break;}
     case 'noti-q':if(NOTI.form){NOTI.form.date=notiWeekday(+b.dataset.n);paintNoti(true);}break;
     case 'noti-cancel':NOTI.form=null;paintNoti(true);break;
