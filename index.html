@@ -1304,9 +1304,10 @@ function notiHold(){
   const f=NOTI.form;if(!f)return;
   const r=NOTI.rows.find(x=>x.id===f.id),l=r&&S.leads.find(x=>x.id===r.lead_id);
   NOTI.form=null;if(!l){paintNoti(true);return;}
-  const ps=l.crm.salestatus||'진행중';
-  l.crm.salestatus='보류';
-  l.history.push({at:new Date().toISOString(),text:'알림함에서 잠정 보류: 영업상태 「'+ps+'」 → 「보류」 (알림·할 일에서 제외)'});
+  /* 다음 액션 칸에 적은 글(보류 사유)도 함께 저장한다(민규 확인 2026-12-08: 사유를 적고 보류를 누름). 날짜는 건드리지 않는다 */
+  const ps=l.crm.salestatus||'진행중',pa=l.crm.nextAction||'',na=String(f.action||'').trim(),ch=na!==pa;
+  l.crm.salestatus='보류';if(ch)l.crm.nextAction=na;
+  l.history.push({at:new Date().toISOString(),text:'알림함에서 잠정 보류: 영업상태 「'+ps+'」 → 「보류」 (알림·할 일에서 제외)'+(ch?' · 다음 액션 「'+(pa||'—')+'」 → 「'+(na||'—')+'」':'')});
   persist();render();notiDone(f.id);toast('잠정 보류로 바꿨습니다. 상세에서 영업상태를 진행중으로 되돌리면 알림이 다시 옵니다.');
 }
 function paintNoti(force){
