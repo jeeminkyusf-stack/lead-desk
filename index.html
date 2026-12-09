@@ -1430,7 +1430,21 @@ async function notiRead(ids){
   try{await rest('push_log?id=in.('+ids.join(',')+')',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({read_at:at})});}catch(e){NOTI.rows.forEach(r=>{if(ids.includes(r.id))r.read_at=null;});paintBell();toast('읽음 표시를 저장하지 못했습니다.');}
 }
 function notiTick(){if(document.visibilityState==='visible'&&sess&&loaded)loadNoti();}
-function render(){if(sess&&loaded&&!NOTI.at&&!NOTI.busy)loadNoti();paintBell();nav();$('menu-btn').hidden=V.name==='login'||V.name==='loading';$('view').innerHTML=({home:viewHome,accounts:viewHome,crmx:viewCrmx,inbox:viewInbox,lead:viewLead,meetings:viewMeetings,todo:viewTodo,data:viewData,login:viewLogin,loading:viewLoading}[V.name]||viewHome)();}
+function render(){if(sess&&loaded&&!NOTI.at&&!NOTI.busy)loadNoti();paintBell();nav();$('menu-btn').hidden=V.name==='login'||V.name==='loading';$('view').innerHTML=({home:viewHome,accounts:viewHome,crmx:viewCrmx,inbox:viewInbox,lead:viewLead,meetings:viewMeetings,todo:viewTodo,data:viewData,login:viewLogin,loading:viewLoading}[V.name]||viewHome)();histSync();}
+/* 뒤로가기(민규 지적 2026-12-09: 누르면 페이지에서 통째로 나가짐). 화면(메뉴·업체 상세)이 바뀔 때마다 브라우저 기록에 한 칸씩 남기고, 뒤로·앞으로를 누르면 그 화면으로 돌아간다 */
+var HKEY='',HPOP=false;
+function histSync(){
+  if(V.name==='login'||V.name==='loading')return;
+  const k=V.name+'|'+(V.name==='lead'?V.id:'');if(k===HKEY)return;
+  const st={n:V.name,id:V.name==='lead'?V.id:null};
+  try{if(!HKEY||HPOP)history.replaceState(st,'');else history.pushState(st,'');}catch(e){}
+  HKEY=k;HPOP=false;
+}
+window.addEventListener('popstate',e=>{
+  const s=e.state;if(!s||!s.n||!sess||!loaded)return;
+  if(s.n==='lead'&&!S.leads.some(x=>x.id===s.id))V.name='home';else{V.name=s.n;V.id=s.id;}
+  V.mForm=null;V.entry=false;HPOP=true;document.body.classList.remove('rail-open');render();HPOP=false;scrollTo(0,0);
+});
 document.addEventListener('submit',async e=>{
   if(e.target.id!=='login-form')return;
   e.preventDefault();
