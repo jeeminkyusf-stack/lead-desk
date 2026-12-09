@@ -31,6 +31,8 @@ button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
 .shell{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:100%}
 .rail{background:var(--panel);border-right:1px solid var(--line);padding:18px 0;position:sticky;top:0;height:100vh}
 .brand{font-size:16px;font-weight:700;padding:0 20px 18px;color:var(--blue-d)}
+button.brand{display:block;width:100%;background:none;border:0;text-align:left;font-family:inherit;cursor:pointer}
+button.brand:hover{text-decoration:underline}
 .nav{display:flex;justify-content:space-between;width:100%;padding:10px 20px 10px 17px;border:0;border-left:3px solid transparent;background:none;cursor:pointer;text-align:left;color:var(--sub);font-weight:500}
 .nav:hover{background:var(--blue-l2)}
 .nav[aria-current="page"]{border-left-color:var(--blue);background:var(--blue-l);color:var(--blue-d);font-weight:700}
@@ -673,7 +675,8 @@ function nav(){
   const n=S.leads.filter(l=>!isAcct(l)&&!isClosed(l)).length,na=S.leads.filter(isAcct).length;
   if(V.name==='login'||V.name==='loading'){$('rail').innerHTML='<div class="brand">Anton Sales Hub</div>';return;}
   const cur=V.name==='lead'?(()=>{const l=S.leads.find(x=>x.id===V.id);return l&&isAcct(l)?'accounts':'home';})():V.name;
-  $('rail').innerHTML='<div class="brand">Anton Sales Hub</div>'+[['home','신규 영업',n],['accounts','기존 고객사',na||''],['inbox','인입함',S.inbox.length||''],['todo','To-do',(()=>{const d=todoData();return d.late.length+d.now.length+d.mt.length||'';})()],['meetings','일정',upcoming().length||''],['data','설정·백업','']].map(([k,t,c])=>`<button class="nav" data-act="go" data-v="${k}" ${cur===k?'aria-current="page"':''}><span>${t}</span><span>${c}</span></button>`).join('')+`<p class="status" id="sync-status">${syncErr?'서버 저장 실패 · 30초 후 재시도':'서버에 저장됨'}</p>`;
+  /* 로고가 홈 버튼(민규 요청 2026-12-09): 누르면 신규 영업 화면으로 간다 */
+  $('rail').innerHTML='<button class="brand" data-act="go" data-v="home" title="홈(신규 영업)으로" aria-label="Anton Sales Hub 홈으로">Anton Sales Hub</button>'+[['home','신규 영업',n],['accounts','기존 고객사',na||''],['inbox','인입함',S.inbox.length||''],['todo','To-do',(()=>{const d=todoData();return d.late.length+d.now.length+d.mt.length||'';})()],['meetings','일정',upcoming().length||''],['data','설정·백업','']].map(([k,t,c])=>`<button class="nav" data-act="go" data-v="${k}" ${cur===k?'aria-current="page"':''}><span>${t}</span><span>${c}</span></button>`).join('')+`<p class="status" id="sync-status">${syncErr?'서버 저장 실패 · 30초 후 재시도':'서버에 저장됨'}</p>`;
 }
 function inTab(l,t){if(t==='종결')return isClosed(l);if(isClosed(l))return false;if(t==='전체')return true;if(t==='미분류')return !l.services.length;return l.services.includes(t);}
 function entryHtml(){
