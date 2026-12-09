@@ -222,7 +222,21 @@ dt{color:var(--sub);font-size:13px}dd{margin:0;overflow-wrap:anywhere}
 .chip[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}.chip[aria-pressed="true"] b{color:#fff}
 .chip.warn:not([aria-pressed="true"]) b{color:var(--blue-d);font-weight:700}
 .m-sort{display:none}
-.lt .tr{grid-template-columns:minmax(0,1.3fr) 110px minmax(0,1.7fr) 170px minmax(0,.9fr) 20px}
+.lt .tr{grid-template-columns:minmax(0,1.3fr) 110px minmax(0,1.5fr) minmax(190px,1.1fr) minmax(0,.8fr) 20px}
+.lt .c-tag{display:flex;flex-direction:column;gap:5px;min-width:0}
+.lp{display:flex;flex-wrap:wrap;gap:4px}
+.lc{display:inline-flex;align-items:center;height:20px;padding:0 6px;border:1px solid var(--line);border-radius:3px;font-size:11.5px;font-weight:600;color:var(--ink);background:var(--panel);white-space:nowrap}
+.lc.pr{border-color:var(--blue);color:var(--blue-d);background:var(--blue-l2)}
+.lc.none{border-style:dashed;font-weight:400;color:var(--faint)}
+.rail{overflow-y:auto}
+.rt-sec{border-top:1px solid var(--line);margin-top:14px;padding-top:2px}
+.rt-h{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 20px 4px;border:0;background:none;font:inherit;font-size:11px;font-weight:700;color:var(--sub);text-align:left}
+button.rt-h{cursor:pointer}.rt-h.warn b{color:#c0392b}
+.rt{display:flex;gap:6px;align-items:baseline;width:100%;padding:5px 20px;border:0;background:none;font:inherit;font-size:12.5px;color:var(--ink);text-align:left;cursor:pointer}
+.rt:hover{background:var(--blue-l2)}
+.rt span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt b{flex:none;font-size:11px;font-weight:600;color:var(--sub)}.rt b.over{color:#c0392b}
+.rt-e{padding:3px 20px;font-size:12px;color:var(--faint)}
 .sorth{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}.sorth:hover{color:var(--blue)}
 .c-st{display:flex;flex-direction:column;gap:2px}.c-st .st{font-weight:600;font-size:13px}.c-st small{font-size:12px;color:var(--faint)}
 .c-next{display:flex;align-items:baseline;gap:8px;min-width:0}.c-next .due{flex:none}
@@ -636,7 +650,7 @@ function nav(){
   const n=S.leads.filter(l=>!isAcct(l)&&!isClosed(l)).length,na=S.leads.filter(isAcct).length;
   if(V.name==='login'||V.name==='loading'){$('rail').innerHTML='<div class="brand">Anton Sales Hub</div>';return;}
   const cur=V.name==='lead'?(()=>{const l=S.leads.find(x=>x.id===V.id);return l&&isAcct(l)?'accounts':'home';})():V.name;
-  $('rail').innerHTML='<div class="brand">Anton Sales Hub</div>'+[['home','신규 영업',n],['accounts','기존 고객사',na||''],['inbox','인입함',S.inbox.length||''],['meetings','일정',upcoming().length||''],['data','설정·백업','']].map(([k,t,c])=>`<button class="nav" data-act="go" data-v="${k}" ${cur===k?'aria-current="page"':''}><span>${t}</span><span>${c}</span></button>`).join('')+`<p class="status" id="sync-status">${syncErr?'서버 저장 실패 · 30초 후 재시도':'서버에 저장됨'}</p>`;
+  $('rail').innerHTML='<div class="brand">Anton Sales Hub</div>'+[['home','신규 영업',n],['accounts','기존 고객사',na||''],['inbox','인입함',S.inbox.length||''],['meetings','일정',upcoming().length||''],['data','설정·백업','']].map(([k,t,c])=>`<button class="nav" data-act="go" data-v="${k}" ${cur===k?'aria-current="page"':''}><span>${t}</span><span>${c}</span></button>`).join('')+`<p class="status" id="sync-status">${syncErr?'서버 저장 실패 · 30초 후 재시도':'서버에 저장됨'}</p>`+railTodo();
 }
 function inTab(l,t){if(t==='종결')return isClosed(l);if(isClosed(l))return false;if(t==='전체')return true;if(t==='미분류')return !l.services.length;return l.services.includes(t);}
 function entryHtml(){
@@ -722,6 +736,21 @@ const STATUS=['리드','진행 중','개설 진행','수주 완료','보류','�
 /* 이관 고객으로 받은 기존 어카운트는 수주 실적이 아니므로 신규 영업 상태 집계에서 뺀다(민규 지적 2026-11-27). 기존 고객사 메뉴에만 보인다 */
 const inherited=l=>isAcct(l)&&l.intake==='이관 고객';
 function statusOf(l){if(isAcct(l)||l.wonVia)return '수주 완료';const s=l.crm.salestatus;if(s==='실주')return '실주';if(s==='보류')return '보류';const g=l.crm.stage;if(g==='계약 체결')return '개설 진행';if(!g||g==='리드')return '리드';return '진행 중';}
+/* 목록에서 서비스·발송국가·상품을 한눈에(민규 지적 2026-12-09). 국가 = CRM 「목표 국가/지역」 항로, 상품 = 견적 탭에 넣은 상품(EXD·SE 등). 원천에 없으면 「미정」으로 둔다 */
+const laneList=l=>[...new Set(String(l.crm.countries||'').split(/[,\/·]+/).map(s=>s.trim()).filter(Boolean).map(s=>{const m=s.match(/^KR\s*-\s*(.+)$/i);return (m?m[1]:s.replace(/\s*-\s*/,'→')).replace(/^중국\s+/,'');}))];
+const prodList=l=>[...new Set((l.quotes||[]).flatMap(q=>q.svc||[]))].filter(x=>!SERVICES.includes(x)&&x!=='기타');
+const lpHtml=l=>{const c=laneList(l),p=prodList(l);return `<span class="lp">${c.length?c.map(x=>`<span class="lc">${esc(x)}</span>`).join(''):'<span class="lc none">국가 미정</span>'}${p.length?p.map(x=>`<span class="lc pr">${esc(x)}</span>`).join(''):'<span class="lc none">상품 미정</span>'}</span>`;};
+/* 왼쪽 메뉴 할 일(민규 결정 2026-12-09): 알림 기록이 아니라 업체의 다음 날짜에서 바로 뽑는다. 지연은 접어 두고, 오늘·다음 영업일은 미팅과 함께 보인다. 대상은 서버 알림(push dueLeads)과 같다 */
+function railTodo(){
+  const t=today(),nb=notiWeekday(1),open=S.leads.filter(l=>!l.example&&l.crm.nextDate&&l.crm.salestatus!=='보류'&&l.crm.salestatus!=='실주'&&!l.wonVia&&l.intake!=='이관 고객');
+  const by=(a,b)=>String(a.crm.nextDate).localeCompare(String(b.crm.nextDate));
+  const late=open.filter(l=>l.crm.nextDate<t).sort(by),now=open.filter(l=>l.crm.nextDate===t),next=open.filter(l=>l.crm.nextDate>t&&l.crm.nextDate<=nb).sort(by);
+  const k=kstNow(),ms=S.meetings.filter(m=>m.date&&mKey(m)>=k&&m.date<=nb).sort((a,b)=>mKey(a).localeCompare(mKey(b))),mt=ms.filter(m=>m.date===t),mn=ms.filter(m=>m.date>t);
+  const li=l=>`<button class="rt" data-act="rail-lead" data-id="${l.id}" title="${esc(l.crm.nextAction||'다음 액션 미정')}"><span>${esc(l.crm.nameKo||'회사명 없음')}</span>${l.crm.nextDate<t?`<b class="over">${dday(l.crm.nextDate).t}</b>`:''}</button>`;
+  const mi=m=>`<button class="rt" data-act="go" data-v="meetings" title="${esc(m.place||'미팅')}"><span>${esc(m.company)}</span><b>${esc(m.time||'미팅')}</b></button>`;
+  const nl=nb===addDays(1)?'내일':'다음 영업일 '+(+nb.slice(5,7))+'/'+(+nb.slice(8,10)),ol=!!lsGet('sh-rail-late',false),none='<div class="rt-e">없음</div>';
+  return `<div class="rt-sec"><button class="rt-h warn" data-act="rail-late" aria-expanded="${ol}"><span>지연 ${ol?'▾':'▸'}</span><b>${late.length}</b></button>${ol?late.map(li).join(''):''}<div class="rt-h"><span>오늘</span><b>${now.length+mt.length}</b></div>${mt.map(mi).join('')+now.map(li).join('')||none}<div class="rt-h"><span>${nl}</span><b>${next.length+mn.length}</b></div>${mn.map(mi).join('')+next.map(li).join('')||none}</div>`;
+}
 const inSvc=(l,t)=>t==='전체'||(t==='미분류'?!l.services.length:l.services.includes(t));
 function viewHome(){
   const acct=V.name==='accounts';
@@ -749,8 +778,8 @@ function viewHome(){
   <div class="filters lf"><span class="lb" style="margin:0">할 일</span><div class="chips">${TODO.map(x=>`<button class="chip ${x==='지연'?'warn':''}" data-act="todo-f" data-v="${x}" aria-pressed="${todo===x}">${x}<b>${x==='전체'?tabbed.length:tabbed.filter(l=>todoOf(l)===x).length}</b></button>`).join('')}</div></div>
   <div class="filters lf"><span class="lb" style="margin:0" ${hideSt?'hidden':''}>단계</span><div class="chips" ${hideSt?'hidden':''}>${['전체',...OPT.stage].map(x=>{const n=x==='전체'?tabbed.length:tabbed.filter(l=>l.crm.stage===x).length;return (x==='전체'||n||stf===x)?`<button class="chip" data-act="stage-f" data-v="${x}" aria-pressed="${stf===x}">${x}<b>${n}</b></button>`:'';}).join('')}</div>
   <label class="m-sort">정렬 <select data-lsort="1">${SORTS.map(([k,t])=>`<option value="${k}" ${sortKey().k===k?'selected':''}>${t}</option>`).join('')}</select></label></div>
-  <div class="table lt"><div class="tr th">${[['name','업체'],['stage','단계'],['next','다음 액션'],['','이용 서비스'],['','물성']].map(([k,t],i)=>`<span class="${['','c-st','c-next','c-tag','c-biz'][i]}">${k?`<button class="sorth" data-act="sort" data-k="${k}">${t}${sortKey().k===k?(sortKey().d>0?' ▲':' ▼'):''}</button>`:t}</span>`).join('')}<span></span></div>
-  ${shown.map(l=>{const d=dday(l.crm.nextDate),o=V.open===l.id,na=String(l.crm.nextAction||'').trim();return `<div class="row ${o?'open':''}"><button class="tr" data-act="toggle" data-id="${l.id}" aria-expanded="${o}"><span class="co">${esc(l.crm.nameKo||'회사명 없음')}<small>${isAcct(l)?'AC '+esc(l.account)+' · ':ibHtml(l)}${esc(shortDate(l.inquiryDate)||shortDate(l.created))}${l.quotes.length?' · 견적 '+l.quotes.length+'건':''}${crmxNew(l)&&unsynced(l)?' · 팀 CRM 미반영':''}</small></span><span class="c-st"><span class="st">${esc(l.crm.stage||'단계 없음')}</span>${l.crm.salestatus&&l.crm.salestatus!=='진행중'?`<small>${esc(l.crm.salestatus)}</small>`:''}</span><span class="c-next">${l.crm.nextDate?`<span class="due ${d.c}">${d.t}</span>`:'<span class="due none">날짜 없음</span>'}<span class="na ${na?'':'empty-na'}">${na?esc(na):'다음 액션 미정'}</span></span><span class="tags c-tag">${l.services.map(tagHtml).join('')||'<span class="tag t-none">미분류</span>'}</span><span class="c-biz">${esc(l.crm.bizarea)||'<span style="color:var(--faint)">미지정</span>'}${l.item?`<small>${esc(l.item)}</small>`:''}</span><span class="chev" aria-hidden="true">▾</span></button>${o?dropHtml(l):''}</div>`}).join('')||'<div class="empty">조건에 맞는 업체가 없습니다.</div>'}</div>
+  <div class="table lt"><div class="tr th">${[['name','업체'],['stage','단계'],['next','다음 액션'],['','서비스 · 국가 · 상품'],['','물성']].map(([k,t],i)=>`<span class="${['','c-st','c-next','c-tag','c-biz'][i]}">${k?`<button class="sorth" data-act="sort" data-k="${k}">${t}${sortKey().k===k?(sortKey().d>0?' ▲':' ▼'):''}</button>`:t}</span>`).join('')}<span></span></div>
+  ${shown.map(l=>{const d=dday(l.crm.nextDate),o=V.open===l.id,na=String(l.crm.nextAction||'').trim();return `<div class="row ${o?'open':''}"><button class="tr" data-act="toggle" data-id="${l.id}" aria-expanded="${o}"><span class="co">${esc(l.crm.nameKo||'회사명 없음')}<small>${isAcct(l)?'AC '+esc(l.account)+' · ':ibHtml(l)}${esc(shortDate(l.inquiryDate)||shortDate(l.created))}${l.quotes.length?' · 견적 '+l.quotes.length+'건':''}${crmxNew(l)&&unsynced(l)?' · 팀 CRM 미반영':''}</small></span><span class="c-st"><span class="st">${esc(l.crm.stage||'단계 없음')}</span>${l.crm.salestatus&&l.crm.salestatus!=='진행중'?`<small>${esc(l.crm.salestatus)}</small>`:''}</span><span class="c-next">${l.crm.nextDate?`<span class="due ${d.c}">${d.t}</span>`:'<span class="due none">날짜 없음</span>'}<span class="na ${na?'':'empty-na'}">${na?esc(na):'다음 액션 미정'}</span></span><span class="c-tag"><span class="tags">${l.services.map(tagHtml).join('')||'<span class="tag t-none">미분류</span>'}</span>${lpHtml(l)}</span><span class="c-biz">${esc(l.crm.bizarea)||'<span style="color:var(--faint)">미지정</span>'}${l.item?`<small>${esc(l.item)}</small>`:''}</span><span class="chev" aria-hidden="true">▾</span></button>${o?dropHtml(l):''}</div>`}).join('')||'<div class="empty">조건에 맞는 업체가 없습니다.</div>'}</div>
   <div class="pager"><span class="note">${list.length?((pg-1)*ps+1)+'–'+Math.min(pg*ps,list.length)+' / '+list.length+'곳':'0곳'}</span>${pages>1?`<div class="pg">${pgBtn('‹',pg-1,pg<=1,'이전 페이지')}${pgNums(pg,pages).map(n=>n==='…'?'<span class="pg-gap">…</span>':pgBtn(n,n,false,n+'페이지',n===pg)).join('')}${pgBtn('›',pg+1,pg>=pages,'다음 페이지')}</div>`:''}<label class="pg-size">페이지당 <select data-psize="1">${[20,50,100].map(n=>`<option ${n===ps?'selected':''}>${n}</option>`).join('')}</select></label></div>`;
 }
 function ctrl(l,it){
@@ -1402,6 +1431,8 @@ document.addEventListener('click',async ev=>{
     case 'p-on':pushOn();break;
     case 'p-off':pushOff();break;
     case 'p-test':pushTest();break;
+    case 'rail-late':lsSet('sh-rail-late',!lsGet('sh-rail-late',false));nav();break;
+    case 'rail-lead':if(S.leads.some(x=>x.id===b.dataset.id)){document.body.classList.remove('rail-open');V.name='lead';V.id=b.dataset.id;V.fuBody='';V.dtab='개요';V.actForm=null;V.qForm=null;V.qFiles=[];render();scrollTo(0,0);}break;
     case 'noti':NOTI.open=!NOTI.open;paintBell();if(NOTI.open)loadNoti();break;
     case 'noti-all':notiRead(NOTI.rows.map(r=>r.id));break;
     case 'noti-done':{const id=+b.dataset.id,r=NOTI.rows.find(x=>x.id===id),nl=r&&notiNeedsNext(r);
