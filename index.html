@@ -237,6 +237,9 @@ dt{color:var(--sub);font-size:13px}dd{margin:0;overflow-wrap:anywhere}
 .qr b{font-size:14px;font-weight:600}.qr small{margin-left:8px;font-size:11px;color:var(--sub)}
 .qr span{display:block;margin-top:3px;font-size:12.5px;color:var(--sub);overflow-wrap:anywhere}
 .qr mark{background:#ffe9a8;color:inherit;padding:0 1px}
+#savebar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:28;display:flex;gap:14px;align-items:center;max-width:calc(100vw - 24px);padding:10px 14px;background:var(--ink);color:#fff;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:13px}
+#savebar[hidden]{display:none}
+#savebar .acts{display:flex;gap:6px;flex:none}
 .lc.dir{border-color:var(--ink);background:var(--ink);color:#fff}
 .lc.pr.q{border-style:dashed;background:var(--panel);font-weight:500}
 .lc.none{border-style:dashed;font-weight:400;color:var(--faint)}
@@ -321,6 +324,7 @@ input[type=checkbox]{height:16px}
 <div id="scrim" data-act="menu-close"></div>
 <div id="noti" role="dialog" aria-label="알림함" hidden></div>
 <div id="qres" role="listbox" aria-label="검색 결과" hidden></div>
+<div id="savebar" role="status" hidden></div>
 <div id="toast" hidden></div>
 <script>
 'use strict';
@@ -1430,7 +1434,26 @@ async function notiRead(ids){
   try{await rest('push_log?id=in.('+ids.join(',')+')',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({read_at:at})});}catch(e){NOTI.rows.forEach(r=>{if(ids.includes(r.id))r.read_at=null;});paintBell();toast('읽음 표시를 저장하지 못했습니다.');}
 }
 function notiTick(){if(document.visibilityState==='visible'&&sess&&loaded)loadNoti();}
-function render(){if(sess&&loaded&&!NOTI.at&&!NOTI.busy)loadNoti();paintBell();nav();$('menu-btn').hidden=V.name==='login'||V.name==='loading';$('view').innerHTML=({home:viewHome,accounts:viewHome,crmx:viewCrmx,inbox:viewInbox,lead:viewLead,meetings:viewMeetings,todo:viewTodo,data:viewData,login:viewLogin,loading:viewLoading}[V.name]||viewHome)();histSync();}
+function render(){if(sess&&loaded&&!NOTI.at&&!NOTI.busy)loadNoti();paintBell();nav();$('menu-btn').hidden=V.name==='login'||V.name==='loading';$('view').innerHTML=({home:viewHome,accounts:viewHome,crmx:viewCrmx,inbox:viewInbox,lead:viewLead,meetings:viewMeetings,todo:viewTodo,data:viewData,login:viewLogin,loading:viewLoading}[V.name]||viewHome)();pendApply();histSync();}
+/* 수동 저장(민규 결정 2026-12-09: 자동 저장이 더 불안하다). 업체 상세·목록 펼침의 글자·날짜·숫자 입력 칸은 바로 저장하지 않고 모아 두었다가 아래 막대의 「저장」을 눌러야 반영한다.
+   선택 상자(단계·영업상태 등)와 누름 버튼(서비스·수출입 등)은 예전처럼 누르는 즉시 저장된다. 자동 저장으로 되돌리지 말 것 */
+var F_LABEL={};FIELDS.forEach(g=>g[1].forEach(f=>{F_LABEL[f[0]]=f[1];}));
+function pendAll(){return V.pend||(V.pend={});}
+function pendN(){return Object.values(pendAll()).reduce((n,o)=>n+Object.keys(o).length,0);}
+function pendSet(l,k,v){const P=pendAll(),o=P[l.id]||(P[l.id]={});if(String(l.crm[k]==null?'':l.crm[k])===v)delete o[k];else o[k]=v;if(!Object.keys(o).length)delete P[l.id];paintSave();}
+function pendSave(){const P=pendAll();let n=0;Object.keys(P).forEach(id=>{const l=S.leads.find(x=>x.id===id);if(l){Object.assign(l.crm,P[id]);dirty(l);n++;}});V.pend={};if(n){persist();render();toast('저장했습니다.');}else paintSave();}
+function pendApply(){const l=typeof leadOf==='function'&&V.name!=='login'&&V.name!=='loading'?leadOf():null,o=l&&pendAll()[l.id];if(o)document.querySelectorAll('#view [data-f]').forEach(e=>{if(e.tagName!=='SELECT'&&e.dataset.f in o)e.value=o[e.dataset.f];});paintSave();}
+function paintSave(){
+  const e=$('savebar');if(!e)return;const P=pendAll(),n=pendN();e.hidden=!n;if(!n)return;
+  const who=Object.keys(P).map(id=>{const l=S.leads.find(x=>x.id===id);return (l?l.crm.nameKo:'업체')+' ('+Object.keys(P[id]).map(k=>F_LABEL[k]||k).join(', ')+')';}).join(' · ');
+  e.innerHTML=`<span>저장하지 않은 변경 ${n}건 · ${esc(who)}</span><span class="acts"><button class="btn sm" data-act="pend-drop">되돌리기</button><button class="btn sm primary" data-act="pend-save">저장</button></span>`;
+}
+window.addEventListener('beforeunload',e=>{if(pendN()){e.preventDefault();e.returnValue='';}});
+document.addEventListener('keydown',e=>{
+  if(!pendN())return;
+  if((e.ctrlKey||e.metaKey)&&(e.key==='s'||e.key==='S')){e.preventDefault();pendSave();}
+  else if(e.key==='Enter'&&e.target&&e.target.tagName==='INPUT'&&e.target.dataset&&e.target.dataset.f){e.preventDefault();pendSave();}
+});
 /* 뒤로가기(민규 지적 2026-12-09: 누르면 페이지에서 통째로 나가짐). 화면(메뉴·업체 상세)이 바뀔 때마다 브라우저 기록에 한 칸씩 남기고, 뒤로·앞으로를 누르면 그 화면으로 돌아간다 */
 var HKEY='',HPOP=false;
 function histSync(){
@@ -1502,6 +1525,8 @@ document.addEventListener('click',async ev=>{
     case 'p-on':pushOn();break;
     case 'p-off':pushOff();break;
     case 'p-test':pushTest();break;
+    case 'pend-save':pendSave();break;
+    case 'pend-drop':V.pend={};render();break;
     case 'rail-lead':if(S.leads.some(x=>x.id===b.dataset.id)){document.body.classList.remove('rail-open');V.name='lead';V.id=b.dataset.id;V.fuBody='';V.dtab='개요';V.actForm=null;V.qForm=null;V.qFiles=[];render();scrollTo(0,0);}break;
     case 'noti':NOTI.open=!NOTI.open;paintBell();if(NOTI.open)loadNoti();break;
     case 'noti-all':notiRead(NOTI.rows.map(r=>r.id));break;
@@ -1600,7 +1625,7 @@ document.addEventListener('input',e=>{
   if(d.v2){S[d.v2]=t.value;save();return;}
   if(d.v){V[d.v]=t.value;if(d.v==='fuType'){V.fuAct=FU_ACT[t.value]||'';$('fu-act').value=V.fuAct;}const p=$('fu-pv');if(p)p.textContent=fuText();return;}
   const l=leadOf();if(!l)return;
-  if(d.f){l.crm[d.f]=t.value;dirty(l);save();return;}
+  if(d.f){if(t.tagName==='SELECT'){l.crm[d.f]=t.value;dirty(l);save();}else pendSet(l,d.f,t.value);return;}
   if(d.l){if(t.type==='checkbox')return;l[d.l][+d.i][d.k]=t.value;save();}
 });
 document.addEventListener('change',e=>{
