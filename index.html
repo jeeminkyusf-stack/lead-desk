@@ -227,6 +227,18 @@ dt{color:var(--sub);font-size:13px}dd{margin:0;overflow-wrap:anywhere}
 .lp{display:flex;flex-wrap:wrap;gap:4px}
 .lc{display:inline-flex;align-items:center;height:20px;padding:0 6px;border:1px solid var(--line);border-radius:3px;font-size:11.5px;font-weight:600;color:var(--ink);background:var(--panel);white-space:nowrap}
 .lc.pr{border-color:var(--blue);color:var(--blue-d);background:var(--blue-l2)}
+#q{height:32px;width:min(360px,46vw);margin-left:12px;padding:0 10px;border:1px solid var(--line);border-radius:5px;font:inherit;font-size:13px;background:var(--bg);color:var(--ink)}
+#q[hidden]{display:none}
+#q:focus{outline:2px solid var(--blue);background:var(--panel)}
+#qres{position:fixed;z-index:26;width:min(560px,calc(100vw - 24px));max-height:70vh;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+#qres[hidden]{display:none}
+.qr{display:block;width:100%;padding:9px 14px;border:0;border-bottom:1px solid var(--line2);background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.qr:hover,.qr:focus{background:var(--blue-l2)}
+.qr b{font-size:14px;font-weight:600}.qr small{margin-left:8px;font-size:11px;color:var(--sub)}
+.qr span{display:block;margin-top:3px;font-size:12.5px;color:var(--sub);overflow-wrap:anywhere}
+.qr mark{background:#ffe9a8;color:inherit;padding:0 1px}
+.lc.dir{border-color:var(--ink);background:var(--ink);color:#fff}
+.lc.pr.q{border-style:dashed;background:var(--panel);font-weight:500}
 .lc.none{border-style:dashed;font-weight:400;color:var(--faint)}
 .rail{overflow-y:auto}
 .rt-sec{border-top:1px solid var(--line);margin-top:14px;padding-top:2px}
@@ -304,9 +316,10 @@ input[type=checkbox]{height:16px}
 </style>
 </head>
 <body>
-<div class="shell"><nav class="rail" id="rail" aria-label="메뉴"></nav><div class="col"><header class="top"><button class="menu-btn" id="menu-btn" data-act="menu" aria-label="메뉴 열기·닫기"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><span class="top-title">Anton Sales Hub</span><span class="top-gap"></span><button class="bell" id="bell" data-act="noti" aria-label="알림함" aria-expanded="false" hidden><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a5 5 0 0 0-5 5v3l-1.5 3h13L15 11V8a5 5 0 0 0-5-5zM8 16.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="bell-n" id="bell-n" hidden></span></button></header><main id="view"></main></div></div>
+<div class="shell"><nav class="rail" id="rail" aria-label="메뉴"></nav><div class="col"><header class="top"><button class="menu-btn" id="menu-btn" data-act="menu" aria-label="메뉴 열기·닫기"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><span class="top-title">Anton Sales Hub</span><input id="q" type="search" placeholder="검색: 업체·담당자·내용 (Ctrl+K)" aria-label="검색" autocomplete="off" hidden><span class="top-gap"></span><button class="bell" id="bell" data-act="noti" aria-label="알림함" aria-expanded="false" hidden><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a5 5 0 0 0-5 5v3l-1.5 3h13L15 11V8a5 5 0 0 0-5-5zM8 16.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="bell-n" id="bell-n" hidden></span></button></header><main id="view"></main></div></div>
 <div id="scrim" data-act="menu-close"></div>
 <div id="noti" role="dialog" aria-label="알림함" hidden></div>
+<div id="qres" role="listbox" aria-label="검색 결과" hidden></div>
 <div id="toast" hidden></div>
 <script>
 'use strict';
@@ -738,8 +751,15 @@ const inherited=l=>isAcct(l)&&l.intake==='이관 고객';
 function statusOf(l){if(isAcct(l)||l.wonVia)return '수주 완료';const s=l.crm.salestatus;if(s==='실주')return '실주';if(s==='보류')return '보류';const g=l.crm.stage;if(g==='계약 체결')return '개설 진행';if(!g||g==='리드')return '리드';return '진행 중';}
 /* 목록에서 서비스·발송국가·상품을 한눈에(민규 지적 2026-12-09). 국가 = CRM 「목표 국가/지역」 항로, 상품 = 견적 탭에 넣은 상품(EXD·SE 등). 원천에 없으면 「미정」으로 둔다 */
 const laneList=l=>[...new Set(String(l.crm.countries||'').split(/[,\/·]+/).map(s=>s.trim()).filter(Boolean).map(s=>{const m=s.match(/^KR\s*-\s*(.+)$/i);return (m?m[1]:s.replace(/\s*-\s*/,'→')).replace(/^중국\s+/,'');}))];
-const prodList=l=>[...new Set((l.quotes||[]).flatMap(q=>q.svc||[]))].filter(x=>!SERVICES.includes(x)&&x!=='기타');
-const lpHtml=l=>{const c=laneList(l),p=prodList(l);return `<span class="lp">${c.length?c.map(x=>`<span class="lc">${esc(x)}</span>`).join(''):'<span class="lc none">국가 미정</span>'}${p.length?p.map(x=>`<span class="lc pr">${esc(x)}</span>`).join(''):'<span class="lc none">상품 미정</span>'}</span>`;};
+/* 상품은 고객이 자율로 고르므로 수동 등록 칸을 두지 않는다(민규 결정 2026-12-09). 목록에는 활동 기록·문의 내용에 언급된 상품만 「EXD?」처럼 미확정으로 보이고, 실제 이용 상품은 N드라이브 실적 연결 후 붙인다. 상품 코드는 견적 검토 기준(요율표)과 같다.
+   수출·수입은 목표 국가/지역 항로(KR-XX = 수출, XX-KR = 수입)에서 읽고, 상세에서 직접 지정하면 그 값(l.dirs)을 쓴다 */
+const DIRS=['수출','수입'];
+const dirList=l=>{if((l.dirs||[]).length)return DIRS.filter(x=>l.dirs.includes(x));const a=String(l.crm.countries||'').split(/[,\/·]+/).map(s=>s.trim()).filter(Boolean);return DIRS.filter(x=>x==='수출'?a.some(s=>/^KR\s*-/i.test(s)):a.some(s=>/-\s*KR$/i.test(s)));};
+const PRODUCTS=['EXD','SE','EE','IB','IS','EP'];
+const PROD_RX={EXD:/EXD/i,SE:/(^|[^A-Za-z])SE([^A-Za-z]|$)|Standard Express/,EE:/(^|[^A-Za-z])EE([^A-Za-z]|$)|Economy Express/,IB:/(^|[^A-Za-z])IB([^A-Za-z]|$)/,IS:/(^|[^A-Za-z])IS([^A-Za-z]|$)|[Ss]peedy/,EP:/(^|[^A-Za-z])EP([^A-Za-z]|$)/};
+const prodMention=l=>{const t=[l.crm.inquiry,l.crm.nextAction,l.crm.weekly,l.crm.sfOpp,l.summary,l.reqService,...(l.followups||[]).map(f=>f.text),...(l.history||[]).map(h=>h.text),...(l.tasks||[]).map(x=>x.text+' '+(x.answer||''))].join('\n');return PRODUCTS.filter(p=>PROD_RX[p].test(t));};
+const prodList=l=>PRODUCTS.filter(p=>(l.quotes||[]).some(q=>(q.svc||[]).includes(p)));
+const lpHtml=l=>{const c=laneList(l),p=prodList(l),m=p.length?[]:prodMention(l);return `<span class="lp">${dirList(l).map(x=>`<span class="lc dir">${x}</span>`).join('')}${c.length?c.map(x=>`<span class="lc">${esc(x)}</span>`).join(''):'<span class="lc none">국가 미정</span>'}${p.length?p.map(x=>`<span class="lc pr">${esc(x)}</span>`).join(''):m.length?m.map(x=>`<span class="lc pr q" title="활동 기록·문의 내용에 언급된 상품입니다. 상세에서 확정해 주세요">${esc(x)}?</span>`).join(''):'<span class="lc none">상품 미정</span>'}</span>`;};
 /* 왼쪽 메뉴 할 일(민규 결정 2026-12-09): 알림 기록이 아니라 업체의 다음 날짜에서 바로 뽑는다. 지연은 접어 두고, 오늘·다음 영업일은 미팅과 함께 보인다. 대상은 서버 알림(push dueLeads)과 같다 */
 function railTodo(){
   const t=today(),nb=notiWeekday(1),open=S.leads.filter(l=>!l.example&&l.crm.nextDate&&l.crm.salestatus!=='보류'&&l.crm.salestatus!=='실주'&&!l.wonVia&&l.intake!=='이관 고객');
@@ -751,6 +771,32 @@ function railTodo(){
   const nl=nb===addDays(1)?'내일':'다음 영업일 '+(+nb.slice(5,7))+'/'+(+nb.slice(8,10)),ol=!!lsGet('sh-rail-late',false),none='<div class="rt-e">없음</div>';
   return `<div class="rt-sec"><button class="rt-h warn" data-act="rail-late" aria-expanded="${ol}"><span>지연 ${ol?'▾':'▸'}</span><b>${late.length}</b></button>${ol?late.map(li).join(''):''}<div class="rt-h"><span>오늘</span><b>${now.length+mt.length}</b></div>${mt.map(mi).join('')+now.map(li).join('')||none}<div class="rt-h"><span>${nl}</span><b>${next.length+mn.length}</b></div>${mn.map(mi).join('')+next.map(li).join('')||none}</div>`;
 }
+/* 검색(민규 요청 2026-12-09): 상단 검색창에서 업체·담당자·품목·국가·다음 액션·문의 내용·활동 기록·변경 이력, 인입함, 일정을 한 번에 찾는다. 이 브라우저에 이미 불러온 데이터 안에서만 찾고 서버로 검색어를 보내지 않는다 */
+let QS='';
+const qFields=l=>[['업체',[l.crm.nameKo,l.crm.nameCn,l.account].join(' ')],['담당자·연락처',[l.crm.contact,l.crm.phone,l.crm.email].join(' ')],['품목·국가·서비스',[l.item,l.crm.bizarea,l.crm.countries,(l.services||[]).join(' '),l.crm.site,l.crm.courier].join(' ')],['다음 액션',l.crm.nextAction],['문의 내용',[l.crm.inquiry,l.summary,l.crm.weekly,l.crm.detailReason,l.crm.hold].join(' ')],['활동 기록',(l.followups||[]).map(f=>f.text).join(' / ')],['변경 이력',(l.history||[]).map(h=>h.text).join(' / ')]];
+function qSnip(t,i,n){const s=Math.max(0,i-20),e=Math.min(t.length,i+n+44);return (s?'…':'')+esc(t.slice(s,i))+'<mark>'+esc(t.slice(i,i+n))+'</mark>'+esc(t.slice(i+n,e))+(e<t.length?'…':'');}
+function qRun(q){
+  const k=String(q||'').trim().toLowerCase();if(!k)return null;const out=[];
+  const hit=v=>{const t=String(v||'').replace(/\s+/g,' '),i=t.toLowerCase().indexOf(k);return i<0?null:qSnip(t,i,k.length);};
+  S.leads.forEach(l=>{if(l.example)return;const fs=qFields(l);for(let r=0;r<fs.length;r++){const s=hit(fs[r][1]);if(s){out.push({r,l,f:fs[r][0],s});break;}}});
+  (S.inbox||[]).forEach(it=>{const s=hit([it.company,it.contact,it.subject,it.summary].join(' '));if(s)out.push({r:7,v:'inbox',n:it.company||'인입함',f:'인입함',s});});
+  (S.meetings||[]).forEach(m=>{const s=hit([m.company,m.place,m.memo].join(' '));if(s)out.push({r:8,v:'meetings',n:m.company||'일정',f:'일정 '+(m.date||''),s});});
+  return out.sort((a,b)=>a.r-b.r);
+}
+function paintQ(){
+  const e=$('qres'),q=$('q');if(!e||!q)return;const r=qRun(QS);e.hidden=!r;if(!r)return;
+  const b=q.getBoundingClientRect();e.style.top=(b.bottom+6)+'px';e.style.left=Math.max(12,Math.min(b.left,innerWidth-572))+'px';
+  e.innerHTML=r.length?r.slice(0,30).map(x=>x.l?`<button class="qr" data-act="rail-lead" data-id="${x.l.id}"><b>${esc(x.l.crm.nameKo||'회사명 없음')}</b><small>${isAcct(x.l)?'기존 고객사':statusOf(x.l)} · ${x.f}</small>${x.r?`<span>${x.s}</span>`:''}</button>`:`<button class="qr" data-act="go" data-v="${x.v}"><b>${esc(x.n)}</b><small>${esc(x.f)}</small><span>${x.s}</span></button>`).join('')+(r.length>30?`<div class="rt-e" style="padding:8px 14px">외 ${r.length-30}건 · 검색어를 더 입력해 주세요</div>`:''):'<div class="noti-e">일치하는 결과가 없습니다.</div>';
+}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='q'){QS=e.target.value;paintQ();}});
+document.addEventListener('focusin',e=>{if(e.target&&e.target.id==='q')paintQ();});
+document.addEventListener('keydown',e=>{
+  const q=$('q');if(!q||q.hidden)return;const a=document.activeElement;
+  if((e.ctrlKey||e.metaKey)&&(e.key==='k'||e.key==='K')){e.preventDefault();q.focus();q.select();return;}
+  if(a!==q)return;
+  if(e.key==='Escape'){$('qres').hidden=true;q.blur();}
+  else if(e.key==='Enter'){const f=$('qres').querySelector('.qr');if(f&&!$('qres').hidden){e.preventDefault();f.click();q.blur();}}
+});
 const inSvc=(l,t)=>t==='전체'||(t==='미분류'?!l.services.length:l.services.includes(t));
 function viewHome(){
   const acct=V.name==='accounts';
@@ -1101,6 +1147,7 @@ function overviewHtml(l,miss){
   ${isAcct(l)?'':`<div><label class="lb" for="o-won">어카운트 없이 수주 (처리 경로)</label><input id="o-won" data-won="1" maxlength="40" placeholder="예: 포워딩팀 이관 · 적으면 수주 완료로 이동" value="${esc(l.wonVia||'')}"></div>`}
   <div><span class="lb">이관 여부</span><div class="seg"><button class="tog" data-act="intake" aria-pressed="${l.intake==='이관 고객'}">회사에서 이관받은 고객사</button></div><p class="note">켜면 어카운트 번호가 있을 때 신규 영업 집계·팀 CRM 등록·알림에서 빠집니다. 유입 경로는 CRM 탭의 유입채널로 관리합니다.</p></div>
   <div><span class="lb">이용 서비스 (복수 선택)</span><div class="seg">${SERVICES.map(s=>`<button class="tog" data-act="svc" data-s="${s}" aria-pressed="${l.services.includes(s)}">${s}</button>`).join('')}</div></div>
+  <div><span class="lb">수출·수입 (복수 선택)</span><div class="seg">${DIRS.map(p=>`<button class="tog" data-act="dir" data-s="${p}" aria-pressed="${dirList(l).includes(p)}">${p}</button>`).join('')}</div>${(l.dirs||[]).length?'':(dirList(l).length?'<p class="note">목표 국가/지역의 항로에서 읽은 값입니다. 누르면 직접 지정으로 바뀝니다.</p>':'')}${prodMention(l).length?`<p class="note">기록에 언급된 상품: ${prodMention(l).join(' · ')} (활동 기록·문의 내용 기준, 실제 이용 상품은 아님)</p>`:''}</div>
   <div><label class="lb" for="o-biz">물성 (사업영역)</label>${bizHtml(l,'o-biz')}</div>
   <div><span class="lb">판매 마켓 (복수 선택)</span>${marketHtml(l)}</div>
   <div class="form2"><div><label class="lb" for="o-stage">세일즈 단계</label>${selHtml('o-stage','stage',OPT.stage,l.crm.stage)}</div><div><label class="lb" for="o-sales">영업상태</label>${selHtml('o-sales','salestatus',OPT.sales,l.crm.salestatus)}</div><div><label class="lb" for="o-pri">우선순위</label>${selHtml('o-pri','priority',OPT.pri,l.crm.priority)}</div><div><label class="lb" for="o-nd">다음 팔로우업</label><input id="o-nd" type="date" data-f="nextDate" value="${esc(l.crm.nextDate)}"></div><div class="wide"><label class="lb" for="o-na">다음 액션</label><input id="o-na" data-f="nextAction" value="${esc(l.crm.nextAction)}"></div></div>
@@ -1305,6 +1352,7 @@ function paintBell(){
   const b=$('bell'),n=$('bell-n'),off=!sess||V.name==='login'||V.name==='loading';
   if(!b)return;
   b.hidden=off;if(off)NOTI.open=false;
+  {const q=$('q');if(q)q.hidden=off;}
   const u=notiUnread();n.hidden=!u;n.textContent=u>99?'99+':String(u);
   b.setAttribute('aria-expanded',NOTI.open?'true':'false');b.setAttribute('aria-label',u?'알림함, 안 읽은 알림 '+u+'건':'알림함');
   try{if('setAppBadge' in navigator){if(u&&!off)navigator.setAppBadge(u);else navigator.clearAppBadge();}}catch(e){}
@@ -1409,6 +1457,7 @@ document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');
   /* PC에서는 바깥(업체 목록·상세)을 눌러도 알림함을 닫지 않는다(민규 지적 2026-12-08: 다른 업체를 누르면 꺼짐). 닫기는 종 아이콘·닫기 버튼·Esc. 좁은 화면은 알림함이 화면을 덮으므로 예전대로 닫는다 */
   if(NOTI.open&&notiNarrow()&&!notiDown&&!ev.target.closest('#noti')&&!(b&&b.dataset.act==='noti')){NOTI.open=false;paintBell();}
+  {const qe=$('qres');if(qe&&!qe.hidden&&ev.target.id!=='q')qe.hidden=true;}
   if(!b)return;
   const a=b.dataset.act,l=leadOf(),i=+b.dataset.i;
   if(a!=='del'&&a!=='m-del'&&a!=='q-del'&&a!=='in-del')V.armed=null;
@@ -1491,6 +1540,7 @@ document.addEventListener('click',async ev=>{
     case 'q-save':if(!V.qBusy)await saveQuote(l);break;
     case 'q-file':{const q=l.quotes.find(x=>x.id===b.dataset.id),x=q&&q.files[+b.dataset.n];if(x)openFile(x.path);break;}
     case 'q-del':{const id=b.dataset.id;if(V.armed==='q-del:'+id){const q=l.quotes.find(x=>x.id===id);V.armed=null;try{await removeFiles(q.files.map(x=>x.path));}catch(e){toast('파일을 지우지 못했습니다. 다시 시도해 주세요.');render();break;}l.quotes=l.quotes.filter(x=>x.id!==id);persist();toast('견적을 삭제했습니다.');}else V.armed='q-del:'+id;render();break;}
+    case 'dir':{const s=b.dataset.s,a=dirList(l);l.dirs=a.includes(s)?a.filter(x=>x!==s):DIRS.filter(x=>a.includes(x)||x===s);persist();render();break;}
     case 'svc':{const s=b.dataset.s;l.services=l.services.includes(s)?l.services.filter(x=>x!==s):SERVICES.filter(x=>l.services.includes(x)||x===s);persist();render();break;}
     case 'req-cat':{const r=l.requests[i],s=b.dataset.s;r.cats=r.cats.includes(s)?r.cats.filter(x=>x!==s):SERVICES.filter(x=>r.cats.includes(x)||x===s);persist();render();break;}
     case 'req-copy':copyText(l.requests.map((r,n)=>(n+1)+'. '+r.text+'\n→ '+r.status+(r.answer?': '+r.answer:'')).join('\n'));break;
