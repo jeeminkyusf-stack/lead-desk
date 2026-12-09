@@ -239,6 +239,10 @@ dt{color:var(--sub);font-size:13px}dd{margin:0;overflow-wrap:anywhere}
 .qr mark{background:#ffe9a8;color:inherit;padding:0 1px}
 #savebar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:28;display:flex;gap:14px;align-items:center;max-width:calc(100vw - 24px);padding:10px 14px;background:var(--ink);color:#fff;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:13px}
 #savebar[hidden]{display:none}
+.td-row{display:flex;align-items:center}
+.td-row .tr{flex:1;min-width:0}
+.td-b{flex:none;margin:0 10px 0 4px}
+.td-f{border-bottom:1px solid var(--line2)}
 #savebar .acts{display:flex;gap:6px;flex:none}
 .lc.dir{border-color:var(--ink);background:var(--ink);color:#fff}
 .lc.pr.q{border-style:dashed;background:var(--panel);font-weight:500}
@@ -778,10 +782,27 @@ function todoData(){
 }
 function viewTodo(){
   const d=todoData();
-  const row=l=>{const dd=dday(l.crm.nextDate),na=String(l.crm.nextAction||'').trim();return `<div class="row"><button class="tr" data-act="rail-lead" data-id="${l.id}"><span class="co">${esc(l.crm.nameKo||'회사명 없음')}<small>${isAcct(l)?'AC '+esc(l.account):ibHtml(l)}</small></span><span class="c-st"><span class="st">${esc(l.crm.stage||'단계 없음')}</span></span><span class="c-next"><span class="due ${dd.c}">${dd.t}</span><span class="na ${na?'':'empty-na'}">${na?esc(na):'다음 액션 미정'}</span></span><span class="c-tag"><span class="tags">${l.services.map(tagHtml).join('')||'<span class="tag t-none">미분류</span>'}</span>${lpHtml(l)}</span><span class="c-biz">${esc(l.crm.bizarea)||''}</span><span class="chev" aria-hidden="true">›</span></button></div>`;};
+  /* 중요한 순(민규 요청 2026-12-09): 아침 브리핑(hub_overview)과 같은 기준. 지연일수 큰 순 → 단계가 계약에 가까운 순. 오늘 건도 단계 순 */
+  const stg=l=>OPT.stage.indexOf(l.crm.stage),imp=(a,b)=>String(a.crm.nextDate).localeCompare(String(b.crm.nextDate))||stg(b)-stg(a);
+  d.late.sort(imp);d.now.sort(imp);
+  /* 처리 버튼(민규 요청 2026-12-09): Hub에서 끝낸 일을 Claude 쪽도 알게 한다. 다음 일정 저장·잠정 보류 모두 업체 데이터를 바꾸므로 커넥터(hub_overview)의 오늘 할 일과 알림함에서 같이 빠진다 */
+  const f=V.tdForm,form=l=>f&&f.id===l.id?`<div class="noti-f td-f"><label>다음 액션<input data-tf="action" maxlength="200" value="${esc(f.action)}" placeholder="다음에 할 일 (보류면 사유)"></label><label>다음 날짜<span class="noti-q"><input type="date" data-tf="date" min="${esc(addDays(1))}" value="${esc(f.date)}"><button class="btn sm" data-act="td-q" data-n="1">내일</button><button class="btn sm" data-act="td-q" data-n="3">3일 뒤</button><button class="btn sm" data-act="td-q" data-n="7">1주 뒤</button></span></label><div class="acts"><button class="btn sm" data-act="td-cancel">취소</button><button class="btn sm" data-act="td-hold" title="영업상태를 보류로 바꿉니다. To-do·알림·Claude 브리핑에서 빠집니다">잠정 보류 (할 일에서 뺌)</button><button class="btn sm primary" data-act="td-save">처리 완료 · 다음 일정 저장</button></div></div>`:'';
+  const row=(l,act)=>{const dd=dday(l.crm.nextDate),na=String(l.crm.nextAction||'').trim();return `<div class="row td-row"><button class="tr" data-act="rail-lead" data-id="${l.id}"><span class="co">${esc(l.crm.nameKo||'회사명 없음')}<small>${isAcct(l)?'AC '+esc(l.account):ibHtml(l)}</small></span><span class="c-st"><span class="st">${esc(l.crm.stage||'단계 없음')}</span></span><span class="c-next"><span class="due ${dd.c}">${dd.t}</span><span class="na ${na?'':'empty-na'}">${na?esc(na):'다음 액션 미정'}</span></span><span class="c-tag"><span class="tags">${l.services.map(tagHtml).join('')||'<span class="tag t-none">미분류</span>'}</span>${lpHtml(l)}</span><span class="c-biz">${esc(l.crm.bizarea)||''}</span><span class="chev" aria-hidden="true">›</span></button>${act?`<button class="btn sm td-b" data-act="td-open" data-id="${l.id}">처리</button>`:''}</div>${act?form(l):''}`;};
   const mrow=m=>`<div class="row"><button class="tr" data-act="go" data-v="meetings"><span class="co">${esc(m.company)}<small>미팅 · ${esc(m.date.slice(5).replace('-','/'))}</small></span><span class="c-st"><span class="st">${esc(m.time||'')}</span></span><span class="c-next"><span class="na">${esc(m.place||'장소 미정')}</span></span><span class="c-tag"></span><span class="c-biz"></span><span class="chev" aria-hidden="true">›</span></button></div>`;
-  const sec=(t,ms,ls,warn)=>`<h2 class="td-h ${warn?'warn':''}">${t} <b>${ms.length+ls.length}</b></h2><div class="table lt">${ms.map(mrow).join('')+ls.map(row).join('')||'<div class="empty">없음</div>'}</div>`;
-  return `<div class="head"><h1>To-do</h1></div><p class="note">업체의 다음 팔로우업 날짜와 일정 기준입니다. 보류·실주·이관 고객은 빠집니다. 업체를 누르면 상세가 열리고, 다음 날짜를 미루면 여기서 빠집니다.</p>${sec('지연',[],d.late,1)}${sec('오늘',d.mt,d.now)}${sec(d.nl,d.mn,d.next)}${sec('이후 7일',d.mw,d.week)}`;
+  const sec=(t,ms,ls,warn,act)=>`<h2 class="td-h ${warn?'warn':''}">${t} <b>${ms.length+ls.length}</b></h2><div class="table lt">${ms.map(mrow).join('')+ls.map(l=>row(l,act)).join('')||'<div class="empty">없음</div>'}</div>`;
+  return `<div class="head"><h1>To-do</h1></div><p class="note">중요한 순서입니다: 지연이 긴 업체부터, 같으면 계약에 가까운 단계부터. 보류·실주·이관 고객은 빠집니다. 「처리」로 다음 일정을 넣거나 보류하면 여기와 알림함, Claude 브리핑에서 함께 빠집니다.</p>${sec('지연',[],d.late,1,1)}${sec('오늘',d.mt,d.now,0,1)}${sec(d.nl,d.mn,d.next)}${sec('이후 7일',d.mw,d.week)}`;
+}
+function tdApply(hold){
+  const f=V.tdForm,l=f&&S.leads.find(x=>x.id===f.id);V.tdForm=null;if(!l){render();return;}
+  const pa=l.crm.nextAction||'',pd=l.crm.nextDate||'',na=String(f.action||'').trim();
+  if(hold){const ps=l.crm.salestatus||'진행중',ch=na!==pa;l.crm.salestatus='보류';if(ch)l.crm.nextAction=na;
+    l.history.push({at:new Date().toISOString(),text:'To-do에서 잠정 보류: 영업상태 「'+ps+'」 → 「보류」 (알림·할 일에서 제외)'+(ch?' · 다음 액션 「'+(pa||'—')+'」 → 「'+(na||'—')+'」':'')});}
+  else{if(!/^\d{4}-\d{2}-\d{2}$/.test(f.date)||f.date<=today()){V.tdForm=f;toast('다음 날짜를 내일 이후로 넣어 주세요.');return;}
+    l.crm.nextAction=na;l.crm.nextDate=f.date;
+    l.history.push({at:new Date().toISOString(),text:'To-do에서 처리: 다음 액션 「'+(pa||'—')+'」('+(pd||'—')+') → 「'+(na||'—')+'」('+f.date+')'});}
+  dirty(l);persist();render();
+  const r=NOTI.rows.find(x=>x.kind==='lead'&&x.lead_id===l.id&&!x.done_at);if(r)notiDone(r.id);
+  toast(hold?'잠정 보류로 바꿨습니다.':'처리했습니다. 다음 날짜 '+f.date);
 }
 /* 검색(민규 요청 2026-12-09): 상단 검색창에서 업체·담당자·품목·국가·다음 액션·문의 내용·활동 기록·변경 이력, 인입함, 일정을 한 번에 찾는다. 이 브라우저에 이미 불러온 데이터 안에서만 찾고 서버로 검색어를 보내지 않는다 */
 let QS='';
@@ -1525,6 +1546,11 @@ document.addEventListener('click',async ev=>{
     case 'p-on':pushOn();break;
     case 'p-off':pushOff();break;
     case 'p-test':pushTest();break;
+    case 'td-open':{const l=S.leads.find(x=>x.id===b.dataset.id);if(!l)break;V.tdForm=V.tdForm&&V.tdForm.id===l.id?null:{id:l.id,action:l.crm.nextAction||'',date:''};render();break;}
+    case 'td-q':if(V.tdForm){V.tdForm.date=notiWeekday(+b.dataset.n);render();}break;
+    case 'td-cancel':V.tdForm=null;render();break;
+    case 'td-save':tdApply(false);break;
+    case 'td-hold':tdApply(true);break;
     case 'pend-save':pendSave();break;
     case 'pend-drop':V.pend={};render();break;
     case 'rail-lead':if(S.leads.some(x=>x.id===b.dataset.id)){document.body.classList.remove('rail-open');V.name='lead';V.id=b.dataset.id;V.fuBody='';V.dtab='개요';V.actForm=null;V.qForm=null;V.qFiles=[];render();scrollTo(0,0);}break;
@@ -1650,7 +1676,7 @@ try{if(localStorage.getItem('sales-hub-rail')==='1')document.body.classList.add(
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.body.classList.remove('rail-open');if(NOTI.open){NOTI.open=false;paintBell();}}});
 /* 알림함: 1분마다, 화면으로 돌아올 때, 알림 팝업을 눌러 들어왔을 때 다시 읽는다 */
 setInterval(notiTick,60000);
-document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.nf&&NOTI.form)NOTI.form[t.dataset.nf]=t.value;});
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.nf&&NOTI.form)NOTI.form[t.dataset.nf]=t.value;if(t&&t.dataset&&t.dataset.tf&&V.tdForm)V.tdForm[t.dataset.tf]=t.value;});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.dataset&&e.target.dataset.nf&&NOTI.form){e.preventDefault();notiSave();}});
 document.addEventListener('visibilitychange',notiTick);
 try{navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.noti){NOTI.open=true;paintBell();loadNoti();}});}catch(e){}
